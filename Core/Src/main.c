@@ -101,7 +101,7 @@ typedef struct {
 static const Question QUESTIONS[TOTAL_QUESTIONS] = {
     /* Level 1 */
     { "The Sun is a star.",               1 },
-    { "MATAHARI TERBIT DARI ARAH BARAT",          0 },
+    { "Hewan Bernafas Dengan Izin Tuhan",          1 },
     /* Level 2 */
     { "PENYU ADALAH HEWAN MAMALIA",               0 },
     { "TULANG RUSUK MANUSIA ADA 12 PASANG",       1 },
