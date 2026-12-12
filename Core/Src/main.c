@@ -1,71 +1,23 @@
-/* USER CODE BEGIN Header */
-/**
-  ******************************************************************************
-  * @file           : main.c
-  * @brief          : Main program body
-  ******************************************************************************
-  * @attention
-  *
-  * Copyright (c) 2026 STMicroelectronics.
-  * All rights reserved.
-  *
-  * This software is licensed under terms that can be found in the LICENSE file
-  * in the root directory of this software component.
-  * If no LICENSE file comes with this software, it is provided AS-IS.
-  *
-  ******************************************************************************
-  */
-/* USER CODE END Header */
-/* Includes ------------------------------------------------------------------*/
-#include "main.h"
-
-/* Private includes ----------------------------------------------------------*/
-/* USER CODE BEGIN Includes */
+/* main.c - versi CMSIS murni (tanpa HAL) */
+#include "stm32f4xx.h"
 #include "ssd1306.h"
 #include <stddef.h>   /* NULL */
 #include <stdio.h>    /* snprintf */
 #include <string.h>   /* memcpy */
-/* USER CODE END Includes */
 
-/* Private typedef -----------------------------------------------------------*/
-/* USER CODE BEGIN PTD */
-
-/* USER CODE END PTD */
-
-/* Private define ------------------------------------------------------------*/
-/* USER CODE BEGIN PD */
-
-/* USER CODE END PD */
-
-/* Private macro -------------------------------------------------------------*/
-/* USER CODE BEGIN PM */
-
-/* USER CODE END PM */
-
-/* Private variables ---------------------------------------------------------*/
-I2C_HandleTypeDef hi2c1;
-
-/* USER CODE BEGIN PV */
-
-/* USER CODE END PV */
-
-/* Private function prototypes -----------------------------------------------*/
-void SystemClock_Config(void);
-static void MX_GPIO_Init(void);
-static void MX_I2C1_Init(void);
-/* USER CODE BEGIN PFP */
-
-/* USER CODE END PFP */
-
-/* Private user code ---------------------------------------------------------*/
-/* USER CODE BEGIN 0 */
+/* ---------- Pin (semua di GPIOA) ---------- */
+#define PIN_BTN_FALSE    1     /* PA1: tombol A1 = FALSE */
+#define PIN_BTN_TRUE     2     /* PA2: tombol A2 = TRUE */
+#define PIN_LED_TRUE     4     /* PA4: LED hijau */
+#define PIN_LED_FALSE    5     /* PA5: LED merah */
+#define PIN_BUZZER      11     /* PA11: buzzer lewat resistor 220 ohm */
 
 /* ---------- Konfigurasi permainan ---------- */
-#define DEBOUNCE_MS        30      /* waktu stabil sebelum tombol dianggap ditekan */
+#define DEBOUNCE_MS        30
 #define COUNTDOWN_MS       30000   /* waktu menjawab tiap soal */
-#define WIN_FEEDBACK_MS    1000    /* lama buzzer saat jawaban benar */
-#define LOSE_FEEDBACK_MS   1500    /* lama buzzer saat jawaban salah */
-#define TOTAL_QUESTIONS    10
+#define WIN_FEEDBACK_MS    1000
+#define LOSE_FEEDBACK_MS   1500
+#define TOTAL_QUESTIONS    10      /* ubah ke 25 untuk versi final */
 #define MAX_LEVEL          5
 #define OLED_COLS          (SSD1306_WIDTH / 6)   /* 21 karakter per baris */
 
@@ -88,38 +40,37 @@ typedef struct {
 } BuzzerPattern;
 
 typedef struct {
-    GPIO_TypeDef *port;
-    uint16_t      pin;
-    uint8_t       stable;       /* status setelah debounce: 1 = ditekan */
-    uint8_t       raw_last;     /* pembacaan terakhir */
-    uint32_t      change_time;  /* kapan pembacaan terakhir berubah */
-    uint8_t       press_event;  /* 1 = baru ditekan, dibaca sekali */
+    uint32_t pin;            /* nomor pin di GPIOA */
+    uint8_t  stable;         /* status setelah debounce: 1 = ditekan */
+    uint8_t  raw_last;       /* pembacaan terakhir */
+    uint32_t change_time;    /* kapan pembacaan terakhir berubah */
+    uint8_t  press_event;    /* 1 = baru ditekan, dibaca sekali */
 } Button;
 
-/* ---------- Bank soal: 5 soal per level ---------- */
-/* Hanya huruf A-Z, angka, dan spasi. Font tidak punya tanda baca. */
+/* ---------- Bank soal ---------- */
 static const Question QUESTIONS[TOTAL_QUESTIONS] = {
     /* Level 1 */
-    { "The Sun is a star.",               1 },
-    { "Hewan Bernafas Dengan Izin Tuhan",          1 },
+    { "The Sun is a star.", 1},
+    { "Hewan Bernafas Dengan Izin Tuhan", 1},
     /* Level 2 */
-    { "PENYU ADALAH HEWAN MAMALIA",               0 },
-    { "TULANG RUSUK MANUSIA ADA 12 PASANG",       1 },
+    { "osu! is a bad game", 0},
+    { "Humans has 12 ribs", 1},
     /* Level 3 */
-    { "AIR TERDIRI DARI HIDROGEN DAN OKSIGEN",    1 },
-    { "JANTUNG MANUSIA MEMILIKI TIGA BILIK",      0 },
+    { "Water consists of Hydrogen & Oxygen", 1},
+    { "The human heart has 3 chambers", 0},
     /* Level 4 */
-    { "CAHAYA MATAHARI BUTUH SEKITAR 8 MENIT KE BUMI", 1 },
-    { "ROMA ADALAH IBU KOTA JERMAN",              0 },
+    { "France shares a border with Brazil", 1},
+	{ "Shirou Day is on the 10th October", 0},
     /* Level 5 */
-    { "ProjectMoon is responsible for the Fate visual novel series", 0 },
-    { "Lei Heng is the goat?",     1 },
+    { "ProjectMoon is responsible for the Fate visual novel series", 0},
+	{ "Just win the game bro A2", 1},
 };
 
 /* ---------- Variabel global ---------- */
-/* A2 = TRUE, LED PA4. A1 = FALSE, LED PA5 */
-static Button btn_true  = { .port = GPIOA, .pin = GPIO_PIN_2 };
-static Button btn_false = { .port = GPIOA, .pin = GPIO_PIN_1 };
+static volatile uint32_t game_ms = 0;    /* naik 1 setiap 1 ms, dari TIM3 */
+
+static Button btn_true  = { .pin = PIN_BTN_TRUE };
+static Button btn_false = { .pin = PIN_BTN_FALSE };
 
 static const BuzzerPattern PATTERN_WIN  = { 1, 0 };       /* bunyi terus menerus */
 static const BuzzerPattern PATTERN_LOSE = { 100, 100 };   /* putus-putus */
@@ -136,14 +87,94 @@ static uint8_t  buzzer_state = 0;
 static uint8_t  need_redraw = 1;
 static uint32_t last_sec = 0xFFFFFFFFUL;
 
-/* ---------- Buzzer (tanpa HAL_Delay) ---------- */
+/* ---------- Waktu ---------- */
+static inline uint32_t Millis(void)
+{
+    return game_ms;
+}
+
+/* Dipakai juga oleh ssd1306.c. Hanya berjalan setelah TIM3 aktif */
+void Delay_ms(uint32_t ms)
+{
+    uint32_t start = Millis();
+    while ((Millis() - start) < ms)
+    {
+    }
+}
+
+/* ---------- GPIO (register CMSIS) ---------- */
+static void Pin_Set(uint32_t pin, uint8_t on)
+{
+    /* BSRR: 16 bit bawah untuk set, 16 bit atas untuk reset */
+    GPIOA->BSRR = on ? (1UL << pin) : (1UL << (pin + 16));
+}
+
+static uint8_t Pin_Read(uint32_t pin)
+{
+    return (uint8_t)((GPIOA->IDR >> pin) & 1UL);
+}
+
+/* mode: 0 = input, 1 = output. pull: 0 = tanpa pull, 1 = pull-up */
+static void Pin_Config(uint32_t pin, uint32_t mode, uint32_t pull)
+{
+    GPIOA->MODER  = (GPIOA->MODER  & ~(3UL << (pin * 2))) | (mode << (pin * 2));
+    GPIOA->PUPDR  = (GPIOA->PUPDR  & ~(3UL << (pin * 2))) | (pull << (pin * 2));
+    GPIOA->OTYPER &= ~(1UL << pin);   /* push-pull */
+}
+
+static void GPIO_Init(void)
+{
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
+
+    /* Tombol: input dengan pull-up internal */
+    Pin_Config(PIN_BTN_FALSE, 0, 1);
+    Pin_Config(PIN_BTN_TRUE,  0, 1);
+
+    /* LED dan buzzer: output, dimulai dari LOW */
+    Pin_Set(PIN_LED_TRUE,  0);
+    Pin_Set(PIN_LED_FALSE, 0);
+    Pin_Set(PIN_BUZZER,    0);
+    Pin_Config(PIN_LED_TRUE,  1, 0);
+    Pin_Config(PIN_LED_FALSE, 1, 0);
+    Pin_Config(PIN_BUZZER,    1, 0);
+}
+
+/* ---------- TIM3: time base 1 ms ---------- */
+static void TIM3_Init_1ms(void)
+{
+    RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
+
+    TIM3->CR1   = 0;
+    TIM3->PSC   = 15;              /* 16 MHz / (15 + 1) = 1 MHz */
+    TIM3->ARR   = 999;             /* 1000 tick = 1 ms */
+    TIM3->EGR   = TIM_EGR_UG;      /* muat PSC dan ARR ke register aktif */
+    TIM3->SR   &= ~TIM_SR_UIF;     /* buang flag yang ikut terset oleh UG */
+    TIM3->DIER |= TIM_DIER_UIE;    /* interrupt setiap overflow */
+
+    NVIC_SetPriority(TIM3_IRQn, 2);
+    NVIC_EnableIRQ(TIM3_IRQn);
+
+    TIM3->CR1 |= TIM_CR1_CEN;      /* mulai menghitung */
+}
+
+/* Handler TIM3. Nama ini dipakai otomatis oleh vector table di file startup */
+void TIM3_IRQHandler(void)
+{
+    if (TIM3->SR & TIM_SR_UIF)
+    {
+        TIM3->SR &= ~TIM_SR_UIF;
+        game_ms++;
+    }
+}
+
+/* ---------- Buzzer (tanpa delay) ---------- */
 static void Buzzer_Update(const BuzzerPattern *p)
 {
-    uint32_t now = HAL_GetTick();
+    uint32_t now = Millis();
 
     if (p == NULL)
     {
-        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_RESET);
+        Pin_Set(PIN_BUZZER, 0);
         buzzer_state = 0;
         buzzer_timer = now;
         return;
@@ -151,7 +182,7 @@ static void Buzzer_Update(const BuzzerPattern *p)
 
     if (p->off_ms == 0)
     {
-        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_SET);
+        Pin_Set(PIN_BUZZER, 1);
         return;
     }
 
@@ -160,16 +191,15 @@ static void Buzzer_Update(const BuzzerPattern *p)
     {
         buzzer_timer = now;
         buzzer_state = !buzzer_state;
-        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11,
-                          buzzer_state ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        Pin_Set(PIN_BUZZER, buzzer_state);
     }
 }
 
 /* ---------- Tombol dengan debounce ---------- */
 static void Button_Update(Button *b)
 {
-    uint8_t  raw = (HAL_GPIO_ReadPin(b->port, b->pin) == GPIO_PIN_RESET);  /* 1 = ditekan */
-    uint32_t now = HAL_GetTick();
+    uint8_t  raw = (Pin_Read(b->pin) == 0);   /* aktif LOW: 1 = ditekan */
+    uint32_t now = Millis();
 
     if (raw != b->raw_last)
     {
@@ -248,7 +278,7 @@ static void OLED_PrintWrapped(const char *s, uint8_t y)
 /* Sisa waktu dalam detik, dibulatkan ke atas */
 static uint32_t Countdown_Seconds(void)
 {
-    uint32_t elapsed = HAL_GetTick() - state_start;
+    uint32_t elapsed = Millis() - state_start;
 
     if (elapsed >= COUNTDOWN_MS)
     {
@@ -300,7 +330,7 @@ static void Display_Draw(void)
 static void Game_EnterPlaying(void)
 {
     game_state  = STATE_PLAYING;
-    state_start = HAL_GetTick();
+    state_start = Millis();
     msg         = QUESTIONS[streak].text;
     need_redraw = 1;
 }
@@ -315,12 +345,13 @@ static void Game_Start(void)
 static void Game_Correct(void)
 {
     streak++;
+    /* Versi uji: level naik setiap 2 benar. Ubah ke 5 untuk aturan asli */
     if ((streak % 2 == 0) && (level < MAX_LEVEL))
     {
         level++;
     }
     game_state  = STATE_WIN;
-    state_start = HAL_GetTick();
+    state_start = Millis();
     msg         = "BENAR";
     need_redraw = 1;
 }
@@ -330,25 +361,25 @@ static void Game_Wrong(const char *reason)
     streak = 0;
     level  = 1;
     game_state  = STATE_LOSE;
-    state_start = HAL_GetTick();
+    state_start = Millis();
     msg         = reason;
     need_redraw = 1;
 }
 
-/* Tampilkan beberapa kembang api saat menang */
+/* Kembang api saat menang */
 static void Game_Celebrate(void)
 {
     for (uint8_t i = 0; i < 3; i++)
     {
-        ssd1306_FireWork();
-        HAL_Delay(300);
+        ssd1306_FireWork(Millis() + (uint32_t)i * 97UL);   /* seed beda tiap kembang api */
+        Delay_ms(300);
     }
 }
 
 /* Dipanggil dari while (1) */
 static void Game_Update(void)
 {
-    uint32_t now = HAL_GetTick();
+    uint32_t now = Millis();
 
     Button_Update(&btn_true);
     Button_Update(&btn_false);
@@ -383,57 +414,48 @@ static void Game_Update(void)
             }
             break;
 
-            case STATE_WIN:
-                        if ((now - state_start) >= WIN_FEEDBACK_MS)
-                        {
-                            if (streak >= TOTAL_QUESTIONS)
-                            {
-                                /* Menang: matikan buzzer, tampilkan kembang api, lalu kembali ke IDLE */
-                                Buzzer_Update(NULL);
-                                Game_Celebrate();
+        case STATE_WIN:
+            if ((now - state_start) >= WIN_FEEDBACK_MS)
+            {
+                if (streak >= TOTAL_QUESTIONS)
+                {
+                    /* Menang: matikan buzzer, kembang api, lalu kembali ke IDLE */
+                    Buzzer_Update(NULL);
+                    Game_Celebrate();
 
+                    /* Buang tekanan tombol yang terjadi selama animasi */
+                    Button_Event(&btn_true);
+                    Button_Event(&btn_false);
 
-                                /* Buang tekanan tombol yang terjadi selama animasi */
-                                Button_Event(&btn_true);
-                                Button_Event(&btn_false);
+                    streak      = 0;
+                    level       = 1;
+                    game_state  = STATE_IDLE;
+                    msg         = "TEKAN A1 ATAU A2 UNTUK MULAI";
+                    need_redraw = 1;
+                }
+                else
+                {
+                    Game_EnterPlaying();   /* soal berikutnya */
+                }
+            }
+            break;
 
-                                streak      = 0;
-                                level       = 1;
-                                game_state  = STATE_IDLE;
-                                msg         = "TEKAN A1 ATAU A2 UNTUK MULAI";
-                                need_redraw = 1;
-                            }
-                            else
-                            {
-                                Game_EnterPlaying();   /* soal berikutnya */
-                            }
-                        }
-                        break;
         case STATE_LOSE:
             if ((now - state_start) >= LOSE_FEEDBACK_MS)
             {
-                Game_EnterPlaying();           /* sesuai diagram: LOSE ke PLAYING */
+                Game_EnterPlaying();
             }
             break;
     }
 
     /* LED mengikuti tombol yang ditahan */
-    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, btn_true.stable  ? GPIO_PIN_SET : GPIO_PIN_RESET);
-    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, btn_false.stable ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    Pin_Set(PIN_LED_TRUE,  btn_true.stable);
+    Pin_Set(PIN_LED_FALSE, btn_false.stable);
 
     /* Buzzer mengikuti state */
-    if (game_state == STATE_WIN)
-    {
-        Buzzer_Update(&PATTERN_WIN);
-    }
-    else if (game_state == STATE_LOSE)
-    {
-        Buzzer_Update(&PATTERN_LOSE);
-    }
-    else
-    {
-        Buzzer_Update(NULL);
-    }
+    if (game_state == STATE_WIN)       Buzzer_Update(&PATTERN_WIN);
+    else if (game_state == STATE_LOSE) Buzzer_Update(&PATTERN_LOSE);
+    else                               Buzzer_Update(NULL);
 
     /* OLED digambar ulang hanya jika ada perubahan */
     uint32_t sec = (game_state == STATE_PLAYING) ? Countdown_Seconds() : 0;
@@ -449,200 +471,15 @@ static void Game_Update(void)
     }
 }
 
-
-
-
-
-/* USER CODE END 0 */
-
-/**
-  * @brief  The application entry point.
-  * @retval int
-  */
+/* ---------- Program utama ---------- */
 int main(void)
 {
+    GPIO_Init();
+    TIM3_Init_1ms();    /* harus sebelum ssd1306_Init, karena Delay_ms memakai TIM3 */
+    ssd1306_Init();
 
-  /* USER CODE BEGIN 1 */
-
-  /* USER CODE END 1 */
-
-  /* MCU Configuration--------------------------------------------------------*/
-
-  /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
-  HAL_Init();
-
-  /* USER CODE BEGIN Init */
-
-  /* USER CODE END Init */
-
-  /* Configure the system clock */
-  SystemClock_Config();
-
-  /* USER CODE BEGIN SysInit */
-
-  /* USER CODE END SysInit */
-
-  /* Initialize all configured peripherals */
-  MX_GPIO_Init();
-  MX_I2C1_Init();
-  /* USER CODE BEGIN 2 */
-  ssd1306_Init(&hi2c1);
-  /* USER CODE END 2 */
-
-  /* Infinite loop */
-  /* USER CODE BEGIN WHILE */
-  while (1)
-  {
-      /* USER CODE END WHILE */
-      /* USER CODE BEGIN 3 */
-      Game_Update();
-      /* USER CODE END 3 */
-  }
+    while (1)
+    {
+        Game_Update();
+    }
 }
-
-/**
-  * @brief System Clock Configuration
-  * @retval None
-  */
-void SystemClock_Config(void)
-{
-  RCC_OscInitTypeDef RCC_OscInitStruct = {0};
-  RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
-
-  /** Configure the main internal regulator output voltage
-  */
-  __HAL_RCC_PWR_CLK_ENABLE();
-  __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
-
-  /** Initializes the RCC Oscillators according to the specified parameters
-  * in the RCC_OscInitTypeDef structure.
-  */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
-  RCC_OscInitStruct.HSIState = RCC_HSI_ON;
-  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
-  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
-  if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
-  {
-    Error_Handler();
-  }
-
-  /** Initializes the CPU, AHB and APB buses clocks
-  */
-  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
-                              |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
-  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
-  RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
-  RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
-  RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
-
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_0) != HAL_OK)
-  {
-    Error_Handler();
-  }
-}
-
-/**
-  * @brief I2C1 Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_I2C1_Init(void)
-{
-
-  /* USER CODE BEGIN I2C1_Init 0 */
-
-  /* USER CODE END I2C1_Init 0 */
-
-  /* USER CODE BEGIN I2C1_Init 1 */
-
-  /* USER CODE END I2C1_Init 1 */
-  hi2c1.Instance = I2C1;
-  hi2c1.Init.ClockSpeed = 100000;
-  hi2c1.Init.DutyCycle = I2C_DUTYCYCLE_2;
-  hi2c1.Init.OwnAddress1 = 0;
-  hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
-  hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
-  hi2c1.Init.OwnAddress2 = 0;
-  hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
-  hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
-  if (HAL_I2C_Init(&hi2c1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN I2C1_Init 2 */
-
-  /* USER CODE END I2C1_Init 2 */
-
-}
-
-/**
-  * @brief GPIO Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_GPIO_Init(void)
-{
-  GPIO_InitTypeDef GPIO_InitStruct = {0};
-  /* USER CODE BEGIN MX_GPIO_Init_1 */
-
-  /* USER CODE END MX_GPIO_Init_1 */
-
-  /* GPIO Ports Clock Enable */
-  __HAL_RCC_GPIOA_CLK_ENABLE();
-  __HAL_RCC_GPIOB_CLK_ENABLE();
-
-  /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4|GPIO_PIN_5|BUZZER_Pin, GPIO_PIN_RESET);
-
-  /*Configure GPIO pins : PA1 PA2 */
-  GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_2;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-  GPIO_InitStruct.Pull = GPIO_PULLUP;
-  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-
-  /*Configure GPIO pins : PA4 PA5 BUZZER_Pin */
-  GPIO_InitStruct.Pin = GPIO_PIN_4|GPIO_PIN_5|BUZZER_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-
-  /* USER CODE BEGIN MX_GPIO_Init_2 */
-
-  /* USER CODE END MX_GPIO_Init_2 */
-}
-
-/* USER CODE BEGIN 4 */
-
-/* USER CODE END 4 */
-
-/**
-  * @brief  This function is executed in case of error occurrence.
-  * @retval None
-  */
-void Error_Handler(void)
-{
-  /* USER CODE BEGIN Error_Handler_Debug */
-  /* User can add his own implementation to report the HAL error return state */
-  __disable_irq();
-  while (1)
-  {
-  }
-  /* USER CODE END Error_Handler_Debug */
-}
-#ifdef USE_FULL_ASSERT
-/**
-  * @brief  Reports the name of the source file and the source line number
-  *         where the assert_param error has occurred.
-  * @param  file: pointer to the source file name
-  * @param  line: assert_param error line source number
-  * @retval None
-  */
-void assert_failed(uint8_t *file, uint32_t line)
-{
-  /* USER CODE BEGIN 6 */
-  /* User can add his own implementation to report the file name and line number,
-     ex: printf("Wrong parameters value: file %s on line %d\r\n", file, line) */
-  /* USER CODE END 6 */
-}
-#endif /* USE_FULL_ASSERT */

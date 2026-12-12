@@ -1,7 +1,12 @@
+/* ssd1306.c - driver OLED SSD1306/SH1106 dengan register CMSIS (tanpa HAL) */
 #include "ssd1306.h"
 #include <string.h>
 
-static I2C_HandleTypeDef *oled_i2c;
+/* Didefinisikan di main.c. Menunggu ms milidetik memakai TIM3 */
+void Delay_ms(uint32_t ms);
+
+#define I2C_TIMEOUT  100000UL
+
 static uint8_t buffer[SSD1306_WIDTH * SSD1306_HEIGHT / 8];   /* 1024 byte */
 static uint8_t cursor_x = 0;
 static uint8_t cursor_y = 0;
@@ -57,22 +62,113 @@ static const uint8_t font5x7[37][5] = {
     {0x61,0x51,0x49,0x45,0x43},  /* 'Z' */
 };
 
-/* Kirim satu byte perintah (control byte 0x00) */
+/* ---------- I2C1 dengan register CMSIS ---------- */
+/* PB6 = SCL, PB7 = SDA, alternate function 4 */
+
+static void I2C1_Init(void)
+{
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN;   /* clock GPIOB */
+    RCC->APB1ENR |= RCC_APB1ENR_I2C1EN;    /* clock I2C1 */
+
+    /* PB6 dan PB7: alternate function, open-drain, AF4 */
+    GPIOB->MODER   &= ~((3UL << (6 * 2)) | (3UL << (7 * 2)));
+    GPIOB->MODER   |=  ((2UL << (6 * 2)) | (2UL << (7 * 2)));
+    GPIOB->OTYPER  |=  ((1UL << 6) | (1UL << 7));
+    GPIOB->OSPEEDR |=  ((2UL << (6 * 2)) | (2UL << (7 * 2)));
+    GPIOB->PUPDR   &= ~((3UL << (6 * 2)) | (3UL << (7 * 2)));   /* tanpa pull, pakai pull-up modul */
+    GPIOB->AFR[0]  &= ~((0xFUL << (6 * 4)) | (0xFUL << (7 * 4)));
+    GPIOB->AFR[0]  |=  ((4UL << (6 * 4)) | (4UL << (7 * 4)));
+
+    /* Reset I2C1 untuk membersihkan status yang tertinggal */
+    I2C1->CR1 |=  I2C_CR1_SWRST;
+    I2C1->CR1 &= ~I2C_CR1_SWRST;
+
+    I2C1->CR2   = 16;    /* clock APB1 = 16 MHz */
+    I2C1->CCR   = 80;    /* 100 kHz: 16 MHz / (2 * 100 kHz) */
+    I2C1->TRISE = 17;    /* rise time 1000 ns: 16 + 1 */
+    I2C1->CR1  |= I2C_CR1_PE;
+}
+
+/* Tunggu flag di SR1. Return 0 jika berhasil, -1 jika NACK atau timeout */
+static int I2C1_WaitSR1(uint32_t flag)
+{
+    uint32_t t = I2C_TIMEOUT;
+
+    while (!(I2C1->SR1 & flag))
+    {
+        if (I2C1->SR1 & I2C_SR1_AF)        /* NACK: OLED menolak alamat atau data */
+        {
+            I2C1->SR1 &= ~I2C_SR1_AF;
+            I2C1->CR1 |= I2C_CR1_STOP;
+            return -1;
+        }
+        if (--t == 0)                      /* timeout */
+        {
+            I2C1->CR1 |= I2C_CR1_STOP;
+            return -1;
+        }
+    }
+    return 0;
+}
+
+static int I2C1_WriteByte(uint8_t b)
+{
+    if (I2C1_WaitSR1(I2C_SR1_TXE)) return -1;
+    I2C1->DR = b;
+    return 0;
+}
+
+/* Satu transaksi tulis: alamat, byte kontrol, lalu data */
+static int I2C1_Write(uint8_t control, const uint8_t *data, uint16_t len)
+{
+    uint32_t t = I2C_TIMEOUT;
+
+    /* Tunggu bus tidak sibuk */
+    while ((I2C1->SR2 & I2C_SR2_BUSY) && (--t)) { }
+    if (t == 0) return -1;
+
+    /* START lalu alamat OLED (bit tulis = 0) */
+    I2C1->CR1 |= I2C_CR1_START;
+    if (I2C1_WaitSR1(I2C_SR1_SB)) return -1;
+
+    I2C1->DR = SSD1306_I2C_ADDR;
+    if (I2C1_WaitSR1(I2C_SR1_ADDR)) return -1;
+
+    /* Hapus flag ADDR dengan membaca SR1 lalu SR2 */
+    uint32_t tmp = I2C1->SR1;
+    tmp = I2C1->SR2;
+    (void)tmp;
+
+    /* Byte kontrol: 0x00 = perintah, 0x40 = data */
+    if (I2C1_WriteByte(control)) return -1;
+
+    for (uint16_t i = 0; i < len; i++)
+    {
+        if (I2C1_WriteByte(data[i])) return -1;
+    }
+
+    /* Tunggu byte terakhir selesai, lalu STOP */
+    if (I2C1_WaitSR1(I2C_SR1_BTF)) return -1;
+    I2C1->CR1 |= I2C_CR1_STOP;
+    return 0;
+}
+
 static void WriteCmd(uint8_t cmd)
 {
-    HAL_I2C_Mem_Write(oled_i2c, SSD1306_I2C_ADDR, 0x00, I2C_MEMADD_SIZE_8BIT, &cmd, 1, 100);
+    I2C1_Write(0x00, &cmd, 1);
 }
 
-/* Kirim banyak byte data (control byte 0x40) */
-static void WriteData(uint8_t *data, uint16_t len)
+static void WriteData(const uint8_t *data, uint16_t len)
 {
-    HAL_I2C_Mem_Write(oled_i2c, SSD1306_I2C_ADDR, 0x40, I2C_MEMADD_SIZE_8BIT, data, len, 1000);
+    I2C1_Write(0x40, data, len);
 }
 
-void ssd1306_Init(I2C_HandleTypeDef *hi2c)
+/* ---------- Driver OLED ---------- */
+
+void ssd1306_Init(void)
 {
-    oled_i2c = hi2c;
-    HAL_Delay(100);   /* beri waktu supaya tegangan stabil */
+    I2C1_Init();
+    Delay_ms(100);   /* beri waktu supaya tegangan stabil */
 
     static const uint8_t init_cmd[] = {
         0xAE,        /* display OFF */
@@ -169,7 +265,7 @@ void ssd1306_UpdateScreen(void)
     }
 }
 
-void ssd1306_FireWork(void)
+void ssd1306_FireWork(uint32_t seed)
 {
     /* Arah 12 sudut (30 derajat per langkah), dikali 16 (fixed point) */
     static const int8_t dir_cos[FW_PARTICLES] = { 16, 14,  8,  0, -8,-14,-16,-14, -8,  0,  8, 14};
@@ -177,26 +273,26 @@ void ssd1306_FireWork(void)
 
     FwParticle p[FW_PARTICLES];
 
-    /* Posisi ledakan acak sederhana dari tick timer */
-    uint8_t cx      = 16 + (HAL_GetTick() % (SSD1306_WIDTH - 32));
-    uint8_t burst_y = 14 + (HAL_GetTick() % 20);
+    /* Posisi ledakan diambil dari seed yang diberikan pemanggil */
+    uint8_t cx      = (uint8_t)(16 + (seed % (SSD1306_WIDTH - 32)));
+    uint8_t burst_y = (uint8_t)(14 + ((seed >> 8) % 20));
 
     /* Fase 1: roket naik dari bawah layar */
     for (int16_t y = SSD1306_HEIGHT - 1; y >= burst_y; y -= 3) {
         ssd1306_Fill(0);
-        ssd1306_SetPixel(cx, y, 1);
-        ssd1306_SetPixel(cx, y + 1, 1);   /* ekor roket */
+        ssd1306_SetPixel(cx, (uint8_t)y, 1);
+        ssd1306_SetPixel(cx, (uint8_t)(y + 1), 1);   /* ekor roket */
         ssd1306_UpdateScreen();
-        HAL_Delay(15);
+        Delay_ms(15);
     }
 
     /* Inisialisasi partikel ledakan */
     for (uint8_t i = 0; i < FW_PARTICLES; i++) {
         p[i].x    = (int16_t)cx << 4;
         p[i].y    = (int16_t)burst_y << 4;
-        p[i].vx   = dir_cos[i] * 2;       /* sekitar 2 piksel per frame */
+        p[i].vx   = dir_cos[i] * 2;
         p[i].vy   = dir_sin[i] * 2;
-        p[i].life = 18 + (i % 4) * 2;     /* umur bervariasi */
+        p[i].life = 18 + (i % 4) * 2;
     }
 
     /* Fase 2: partikel menyebar dan jatuh karena gravitasi */
@@ -223,10 +319,9 @@ void ssd1306_FireWork(void)
         }
 
         ssd1306_UpdateScreen();
-        HAL_Delay(40);
+        Delay_ms(40);
     }
 
-    /* Bersihkan layar setelah selesai */
     ssd1306_Fill(0);
     ssd1306_UpdateScreen();
 }
