@@ -29,23 +29,23 @@ Idx Name          Size      VMA       LMA       File off  Algn
                   CONTENTS, READONLY
  12 .debug_info   00001fc3  00000000  00000000  000040b0  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 13 .debug_abbrev 000007fc  00000000  00000000  00006073  2**0
+ 13 .debug_abbrev 000007fa  00000000  00000000  00006073  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
  14 .debug_aranges 000001d8  00000000  00000000  00006870  2**3
                   CONTENTS, READONLY, DEBUGGING, OCTETS
  15 .debug_rnglists 0000015f  00000000  00000000  00006a48  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 16 .debug_macro  00015959  00000000  00000000  00006ba7  2**0
+ 16 .debug_macro  00015937  00000000  00000000  00006ba7  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 17 .debug_line   00002a9f  00000000  00000000  0001c500  2**0
+ 17 .debug_line   00002a9c  00000000  00000000  0001c4de  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 18 .debug_str    0008cfc0  00000000  00000000  0001ef9f  2**0
+ 18 .debug_str    0008cfb2  00000000  00000000  0001ef7a  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 19 .comment      00000043  00000000  00000000  000abf5f  2**0
+ 19 .comment      00000043  00000000  00000000  000abf2c  2**0
                   CONTENTS, READONLY
- 20 .debug_frame  00000bc0  00000000  00000000  000abfa4  2**2
+ 20 .debug_frame  00000bc0  00000000  00000000  000abf70  2**2
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 21 .debug_line_str 00000043  00000000  00000000  000acb64  2**0
+ 21 .debug_line_str 00000043  00000000  00000000  000acb30  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
 
 Disassembly of section .text:
@@ -252,7 +252,7 @@ static inline uint32_t Millis(void)
 
 08000328 <Delay_ms>:
 
-/* Dipakai juga oleh ssd1306.c. Hanya berjalan setelah TIM3 aktif */
+/* Dipakai juga oleh sh1106.c. Hanya berjalan setelah TIM3 aktif */
 void Delay_ms(uint32_t ms)
 {
  8000328:	b580      	push	{r7, lr}
@@ -898,15 +898,15 @@ static void OLED_PrintWrapped(const char *s, uint8_t y)
  8000728:	443b      	add	r3, r7
  800072a:	2200      	movs	r2, #0
  800072c:	f803 2c18 	strb.w	r2, [r3, #-24]
-        ssd1306_SetCursor(0, y);
+        sh1106_SetCursor(0, y);
  8000730:	78fb      	ldrb	r3, [r7, #3]
  8000732:	4619      	mov	r1, r3
  8000734:	2000      	movs	r0, #0
- 8000736:	f000 fc23 	bl	8000f80 <ssd1306_SetCursor>
-        ssd1306_WriteString(line);
+ 8000736:	f000 fc23 	bl	8000f80 <sh1106_SetCursor>
+        sh1106_WriteString(line);
  800073a:	f107 0308 	add.w	r3, r7, #8
  800073e:	4618      	mov	r0, r3
- 8000740:	f000 fcb4 	bl	80010ac <ssd1306_WriteString>
+ 8000740:	f000 fcb4 	bl	80010ac <sh1106_WriteString>
 
         s += len;
  8000744:	7ffb      	ldrb	r3, [r7, #31]
@@ -996,9 +996,9 @@ static void Display_Draw(void)
  80007c0:	af02      	add	r7, sp, #8
     char buf[24];
 
-    ssd1306_Fill(0);
+    sh1106_Fill(0);
  80007c2:	2000      	movs	r0, #0
- 80007c4:	f000 fb80 	bl	8000ec8 <ssd1306_Fill>
+ 80007c4:	f000 fb80 	bl	8000ec8 <sh1106_Fill>
 
     /* Baris 0: state saat ini */
     snprintf(buf, sizeof(buf), "STATE %s", StateName(game_state));
@@ -1011,14 +1011,14 @@ static void Display_Draw(void)
  80007d6:	4a26      	ldr	r2, [pc, #152]	@ (8000870 <Display_Draw+0xb4>)
  80007d8:	2118      	movs	r1, #24
  80007da:	f000 feed 	bl	80015b8 <sniprintf>
-    ssd1306_SetCursor(0, 0);
+    sh1106_SetCursor(0, 0);
  80007de:	2100      	movs	r1, #0
  80007e0:	2000      	movs	r0, #0
- 80007e2:	f000 fbcd 	bl	8000f80 <ssd1306_SetCursor>
-    ssd1306_WriteString(buf);
+ 80007e2:	f000 fbcd 	bl	8000f80 <sh1106_SetCursor>
+    sh1106_WriteString(buf);
  80007e6:	463b      	mov	r3, r7
  80007e8:	4618      	mov	r0, r3
- 80007ea:	f000 fc5f 	bl	80010ac <ssd1306_WriteString>
+ 80007ea:	f000 fc5f 	bl	80010ac <sh1106_WriteString>
 
     /* Baris 1: streak dan level */
     snprintf(buf, sizeof(buf), "STREAK %u  LEVEL %u",
@@ -1034,14 +1034,14 @@ static void Display_Draw(void)
  8000800:	2118      	movs	r1, #24
  8000802:	f000 fed9 	bl	80015b8 <sniprintf>
              (unsigned int)streak, (unsigned int)level);
-    ssd1306_SetCursor(0, 8);
+    sh1106_SetCursor(0, 8);
  8000806:	2108      	movs	r1, #8
  8000808:	2000      	movs	r0, #0
- 800080a:	f000 fbb9 	bl	8000f80 <ssd1306_SetCursor>
-    ssd1306_WriteString(buf);
+ 800080a:	f000 fbb9 	bl	8000f80 <sh1106_SetCursor>
+    sh1106_WriteString(buf);
  800080e:	463b      	mov	r3, r7
  8000810:	4618      	mov	r0, r3
- 8000812:	f000 fc4b 	bl	80010ac <ssd1306_WriteString>
+ 8000812:	f000 fc4b 	bl	80010ac <sh1106_WriteString>
 
     /* Baris 2: countdown, hanya saat PLAYING */
     if (game_state == STATE_PLAYING)
@@ -1059,14 +1059,14 @@ static void Display_Draw(void)
  8000826:	4a16      	ldr	r2, [pc, #88]	@ (8000880 <Display_Draw+0xc4>)
  8000828:	2118      	movs	r1, #24
  800082a:	f000 fec5 	bl	80015b8 <sniprintf>
-        ssd1306_SetCursor(0, 16);
+        sh1106_SetCursor(0, 16);
  800082e:	2110      	movs	r1, #16
  8000830:	2000      	movs	r0, #0
- 8000832:	f000 fba5 	bl	8000f80 <ssd1306_SetCursor>
-        ssd1306_WriteString(buf);
+ 8000832:	f000 fba5 	bl	8000f80 <sh1106_SetCursor>
+        sh1106_WriteString(buf);
  8000836:	463b      	mov	r3, r7
  8000838:	4618      	mov	r0, r3
- 800083a:	f000 fc37 	bl	80010ac <ssd1306_WriteString>
+ 800083a:	f000 fc37 	bl	80010ac <sh1106_WriteString>
     }
 
     /* Baris 3 sampai 5: soal atau pesan */
@@ -1084,17 +1084,17 @@ static void Display_Draw(void)
  800084e:	2b01      	cmp	r3, #1
  8000850:	d106      	bne.n	8000860 <Display_Draw+0xa4>
     {
-        ssd1306_SetCursor(0, 56);
+        sh1106_SetCursor(0, 56);
  8000852:	2138      	movs	r1, #56	@ 0x38
  8000854:	2000      	movs	r0, #0
- 8000856:	f000 fb93 	bl	8000f80 <ssd1306_SetCursor>
-        ssd1306_WriteString("A2 TRUE   A1 FALSE");
+ 8000856:	f000 fb93 	bl	8000f80 <sh1106_SetCursor>
+        sh1106_WriteString("A2 TRUE   A1 FALSE");
  800085a:	480b      	ldr	r0, [pc, #44]	@ (8000888 <Display_Draw+0xcc>)
- 800085c:	f000 fc26 	bl	80010ac <ssd1306_WriteString>
+ 800085c:	f000 fc26 	bl	80010ac <sh1106_WriteString>
     }
 
-    ssd1306_UpdateScreen();
- 8000860:	f000 fc4a 	bl	80010f8 <ssd1306_UpdateScreen>
+    sh1106_UpdateScreen();
+ 8000860:	f000 fc4a 	bl	80010f8 <sh1106_UpdateScreen>
 }
  8000864:	bf00      	nop
  8000866:	3718      	adds	r7, #24
@@ -1291,7 +1291,7 @@ static void Game_Celebrate(void)
  80009bc:	71fb      	strb	r3, [r7, #7]
  80009be:	e013      	b.n	80009e8 <Game_Celebrate+0x34>
     {
-        ssd1306_FireWork(Millis() + (uint32_t)i * 97UL);   /* seed beda tiap kembang api */
+        sh1106_FireWork(Millis() + (uint32_t)i * 97UL);   /* seed beda tiap kembang api */
  80009c0:	f7ff fca6 	bl	8000310 <Millis>
  80009c4:	4601      	mov	r1, r0
  80009c6:	79fa      	ldrb	r2, [r7, #7]
@@ -1302,7 +1302,7 @@ static void Game_Celebrate(void)
  80009d0:	4413      	add	r3, r2
  80009d2:	440b      	add	r3, r1
  80009d4:	4618      	mov	r0, r3
- 80009d6:	f000 fbb7 	bl	8001148 <ssd1306_FireWork>
+ 80009d6:	f000 fbb7 	bl	8001148 <sh1106_FireWork>
         Delay_ms(300);
  80009da:	f44f 7096 	mov.w	r0, #300	@ 0x12c
  80009de:	f7ff fca3 	bl	8000328 <Delay_ms>
@@ -1624,10 +1624,10 @@ int main(void)
  8000bd6:	af00      	add	r7, sp, #0
     GPIO_Init();
  8000bd8:	f7ff fc2a 	bl	8000430 <GPIO_Init>
-    TIM3_Init_1ms();    /* harus sebelum ssd1306_Init, karena Delay_ms memakai TIM3 */
+    TIM3_Init_1ms();    /* harus sebelum sh1106_Init, karena Delay_ms memakai TIM3 */
  8000bdc:	f7ff fc5a 	bl	8000494 <TIM3_Init_1ms>
-    ssd1306_Init();
- 8000be0:	f000 f94e 	bl	8000e80 <ssd1306_Init>
+    sh1106_Init();
+ 8000be0:	f000 f94e 	bl	8000e80 <sh1106_Init>
 
     while (1)
     {
@@ -1903,7 +1903,7 @@ static int I2C1_Write(uint8_t control, const uint8_t *data, uint16_t len)
  8000da2:	f04f 33ff 	mov.w	r3, #4294967295
  8000da6:	e042      	b.n	8000e2e <I2C1_Write+0xde>
 
-    I2C1->DR = SSD1306_I2C_ADDR;
+    I2C1->DR = SH1106_I2C_ADDR;
  8000da8:	4b24      	ldr	r3, [pc, #144]	@ (8000e3c <I2C1_Write+0xec>)
  8000daa:	2278      	movs	r2, #120	@ 0x78
  8000dac:	611a      	str	r2, [r3, #16]
@@ -2035,11 +2035,11 @@ static void WriteData(const uint8_t *data, uint16_t len)
  8000e7c:	bd80      	pop	{r7, pc}
 	...
 
-08000e80 <ssd1306_Init>:
+08000e80 <sh1106_Init>:
 
 /* ---------- Driver OLED ---------- */
 
-void ssd1306_Init(void)
+void sh1106_Init(void)
 {
  8000e80:	b580      	push	{r7, lr}
  8000e82:	b082      	sub	sp, #8
@@ -2057,9 +2057,9 @@ void ssd1306_Init(void)
     for (size_t i = 0; i < sizeof(init_cmd); i++) {
  8000e90:	2300      	movs	r3, #0
  8000e92:	607b      	str	r3, [r7, #4]
- 8000e94:	e009      	b.n	8000eaa <ssd1306_Init+0x2a>
+ 8000e94:	e009      	b.n	8000eaa <sh1106_Init+0x2a>
         WriteCmd(init_cmd[i]);
- 8000e96:	4a0b      	ldr	r2, [pc, #44]	@ (8000ec4 <ssd1306_Init+0x44>)
+ 8000e96:	4a0b      	ldr	r2, [pc, #44]	@ (8000ec4 <sh1106_Init+0x44>)
  8000e98:	687b      	ldr	r3, [r7, #4]
  8000e9a:	4413      	add	r3, r2
  8000e9c:	781b      	ldrb	r3, [r3, #0]
@@ -2071,14 +2071,14 @@ void ssd1306_Init(void)
  8000ea8:	607b      	str	r3, [r7, #4]
  8000eaa:	687b      	ldr	r3, [r7, #4]
  8000eac:	2b17      	cmp	r3, #23
- 8000eae:	d9f2      	bls.n	8000e96 <ssd1306_Init+0x16>
+ 8000eae:	d9f2      	bls.n	8000e96 <sh1106_Init+0x16>
     }
 
-    ssd1306_Fill(0);
+    sh1106_Fill(0);
  8000eb0:	2000      	movs	r0, #0
- 8000eb2:	f000 f809 	bl	8000ec8 <ssd1306_Fill>
-    ssd1306_UpdateScreen();
- 8000eb6:	f000 f91f 	bl	80010f8 <ssd1306_UpdateScreen>
+ 8000eb2:	f000 f809 	bl	8000ec8 <sh1106_Fill>
+    sh1106_UpdateScreen();
+ 8000eb6:	f000 f91f 	bl	80010f8 <sh1106_UpdateScreen>
 }
  8000eba:	bf00      	nop
  8000ebc:	3708      	adds	r7, #8
@@ -2087,9 +2087,9 @@ void ssd1306_Init(void)
  8000ec2:	bf00      	nop
  8000ec4:	08002250 	.word	0x08002250
 
-08000ec8 <ssd1306_Fill>:
+08000ec8 <sh1106_Fill>:
 
-void ssd1306_Fill(uint8_t on)
+void sh1106_Fill(uint8_t on)
 {
  8000ec8:	b580      	push	{r7, lr}
  8000eca:	b082      	sub	sp, #8
@@ -2099,13 +2099,13 @@ void ssd1306_Fill(uint8_t on)
     memset(buffer, on ? 0xFF : 0x00, sizeof(buffer));
  8000ed2:	79fb      	ldrb	r3, [r7, #7]
  8000ed4:	2b00      	cmp	r3, #0
- 8000ed6:	d001      	beq.n	8000edc <ssd1306_Fill+0x14>
+ 8000ed6:	d001      	beq.n	8000edc <sh1106_Fill+0x14>
  8000ed8:	23ff      	movs	r3, #255	@ 0xff
- 8000eda:	e000      	b.n	8000ede <ssd1306_Fill+0x16>
+ 8000eda:	e000      	b.n	8000ede <sh1106_Fill+0x16>
  8000edc:	2300      	movs	r3, #0
  8000ede:	f44f 6280 	mov.w	r2, #1024	@ 0x400
  8000ee2:	4619      	mov	r1, r3
- 8000ee4:	4803      	ldr	r0, [pc, #12]	@ (8000ef4 <ssd1306_Fill+0x2c>)
+ 8000ee4:	4803      	ldr	r0, [pc, #12]	@ (8000ef4 <sh1106_Fill+0x2c>)
  8000ee6:	f000 fb9d 	bl	8001624 <memset>
 }
  8000eea:	bf00      	nop
@@ -2115,9 +2115,9 @@ void ssd1306_Fill(uint8_t on)
  8000ef2:	bf00      	nop
  8000ef4:	200000b0 	.word	0x200000b0
 
-08000ef8 <ssd1306_SetPixel>:
+08000ef8 <sh1106_SetPixel>:
 
-void ssd1306_SetPixel(uint8_t x, uint8_t y, uint8_t on)
+void sh1106_SetPixel(uint8_t x, uint8_t y, uint8_t on)
 {
  8000ef8:	b480      	push	{r7}
  8000efa:	b085      	sub	sp, #20
@@ -2128,15 +2128,15 @@ void ssd1306_SetPixel(uint8_t x, uint8_t y, uint8_t on)
  8000f04:	71bb      	strb	r3, [r7, #6]
  8000f06:	4613      	mov	r3, r2
  8000f08:	717b      	strb	r3, [r7, #5]
-    if (x >= SSD1306_WIDTH || y >= SSD1306_HEIGHT) return;
+    if (x >= SH1106_WIDTH || y >= SH1106_HEIGHT) return;
  8000f0a:	f997 3007 	ldrsb.w	r3, [r7, #7]
  8000f0e:	2b00      	cmp	r3, #0
- 8000f10:	db2e      	blt.n	8000f70 <ssd1306_SetPixel+0x78>
+ 8000f10:	db2e      	blt.n	8000f70 <sh1106_SetPixel+0x78>
  8000f12:	79bb      	ldrb	r3, [r7, #6]
  8000f14:	2b3f      	cmp	r3, #63	@ 0x3f
- 8000f16:	d82b      	bhi.n	8000f70 <ssd1306_SetPixel+0x78>
+ 8000f16:	d82b      	bhi.n	8000f70 <sh1106_SetPixel+0x78>
 
-    uint16_t index = x + (y / 8) * SSD1306_WIDTH;
+    uint16_t index = x + (y / 8) * SH1106_WIDTH;
  8000f18:	79fb      	ldrb	r3, [r7, #7]
  8000f1a:	b29a      	uxth	r2, r3
  8000f1c:	79bb      	ldrb	r3, [r7, #6]
@@ -2156,20 +2156,20 @@ void ssd1306_SetPixel(uint8_t x, uint8_t y, uint8_t on)
     if (on) buffer[index] |= bit;
  8000f38:	797b      	ldrb	r3, [r7, #5]
  8000f3a:	2b00      	cmp	r3, #0
- 8000f3c:	d009      	beq.n	8000f52 <ssd1306_SetPixel+0x5a>
+ 8000f3c:	d009      	beq.n	8000f52 <sh1106_SetPixel+0x5a>
  8000f3e:	89fb      	ldrh	r3, [r7, #14]
- 8000f40:	4a0e      	ldr	r2, [pc, #56]	@ (8000f7c <ssd1306_SetPixel+0x84>)
+ 8000f40:	4a0e      	ldr	r2, [pc, #56]	@ (8000f7c <sh1106_SetPixel+0x84>)
  8000f42:	5cd1      	ldrb	r1, [r2, r3]
  8000f44:	89fb      	ldrh	r3, [r7, #14]
  8000f46:	7b7a      	ldrb	r2, [r7, #13]
  8000f48:	430a      	orrs	r2, r1
  8000f4a:	b2d1      	uxtb	r1, r2
- 8000f4c:	4a0b      	ldr	r2, [pc, #44]	@ (8000f7c <ssd1306_SetPixel+0x84>)
+ 8000f4c:	4a0b      	ldr	r2, [pc, #44]	@ (8000f7c <sh1106_SetPixel+0x84>)
  8000f4e:	54d1      	strb	r1, [r2, r3]
- 8000f50:	e00f      	b.n	8000f72 <ssd1306_SetPixel+0x7a>
+ 8000f50:	e00f      	b.n	8000f72 <sh1106_SetPixel+0x7a>
     else    buffer[index] &= ~bit;
  8000f52:	89fb      	ldrh	r3, [r7, #14]
- 8000f54:	4a09      	ldr	r2, [pc, #36]	@ (8000f7c <ssd1306_SetPixel+0x84>)
+ 8000f54:	4a09      	ldr	r2, [pc, #36]	@ (8000f7c <sh1106_SetPixel+0x84>)
  8000f56:	5cd3      	ldrb	r3, [r2, r3]
  8000f58:	b25a      	sxtb	r2, r3
  8000f5a:	f997 300d 	ldrsb.w	r3, [r7, #13]
@@ -2179,10 +2179,10 @@ void ssd1306_SetPixel(uint8_t x, uint8_t y, uint8_t on)
  8000f64:	b25a      	sxtb	r2, r3
  8000f66:	89fb      	ldrh	r3, [r7, #14]
  8000f68:	b2d1      	uxtb	r1, r2
- 8000f6a:	4a04      	ldr	r2, [pc, #16]	@ (8000f7c <ssd1306_SetPixel+0x84>)
+ 8000f6a:	4a04      	ldr	r2, [pc, #16]	@ (8000f7c <sh1106_SetPixel+0x84>)
  8000f6c:	54d1      	strb	r1, [r2, r3]
- 8000f6e:	e000      	b.n	8000f72 <ssd1306_SetPixel+0x7a>
-    if (x >= SSD1306_WIDTH || y >= SSD1306_HEIGHT) return;
+ 8000f6e:	e000      	b.n	8000f72 <sh1106_SetPixel+0x7a>
+    if (x >= SH1106_WIDTH || y >= SH1106_HEIGHT) return;
  8000f70:	bf00      	nop
 }
  8000f72:	3714      	adds	r7, #20
@@ -2191,9 +2191,9 @@ void ssd1306_SetPixel(uint8_t x, uint8_t y, uint8_t on)
  8000f7a:	4770      	bx	lr
  8000f7c:	200000b0 	.word	0x200000b0
 
-08000f80 <ssd1306_SetCursor>:
+08000f80 <sh1106_SetCursor>:
 
-void ssd1306_SetCursor(uint8_t x, uint8_t y)
+void sh1106_SetCursor(uint8_t x, uint8_t y)
 {
  8000f80:	b480      	push	{r7}
  8000f82:	b083      	sub	sp, #12
@@ -2204,11 +2204,11 @@ void ssd1306_SetCursor(uint8_t x, uint8_t y)
  8000f8c:	4613      	mov	r3, r2
  8000f8e:	71bb      	strb	r3, [r7, #6]
     cursor_x = x;
- 8000f90:	4a05      	ldr	r2, [pc, #20]	@ (8000fa8 <ssd1306_SetCursor+0x28>)
+ 8000f90:	4a05      	ldr	r2, [pc, #20]	@ (8000fa8 <sh1106_SetCursor+0x28>)
  8000f92:	79fb      	ldrb	r3, [r7, #7]
  8000f94:	7013      	strb	r3, [r2, #0]
     cursor_y = y;
- 8000f96:	4a05      	ldr	r2, [pc, #20]	@ (8000fac <ssd1306_SetCursor+0x2c>)
+ 8000f96:	4a05      	ldr	r2, [pc, #20]	@ (8000fac <sh1106_SetCursor+0x2c>)
  8000f98:	79bb      	ldrb	r3, [r7, #6]
  8000f9a:	7013      	strb	r3, [r2, #0]
 }
@@ -2308,7 +2308,7 @@ static void WriteChar(char c)
  800103e:	2300      	movs	r3, #0
  8001040:	73bb      	strb	r3, [r7, #14]
  8001042:	e01b      	b.n	800107c <WriteChar+0x58>
-            ssd1306_SetPixel(cursor_x + col, cursor_y + row, (glyph[col] >> row) & 0x01);
+            sh1106_SetPixel(cursor_x + col, cursor_y + row, (glyph[col] >> row) & 0x01);
  8001044:	4b17      	ldr	r3, [pc, #92]	@ (80010a4 <WriteChar+0x80>)
  8001046:	781a      	ldrb	r2, [r3, #0]
  8001048:	7bfb      	ldrb	r3, [r7, #15]
@@ -2330,7 +2330,7 @@ static void WriteChar(char c)
  800106a:	f003 0301 	and.w	r3, r3, #1
  800106e:	b2db      	uxtb	r3, r3
  8001070:	461a      	mov	r2, r3
- 8001072:	f7ff ff41 	bl	8000ef8 <ssd1306_SetPixel>
+ 8001072:	f7ff ff41 	bl	8000ef8 <sh1106_SetPixel>
         for (uint8_t row = 0; row < 7; row++) {
  8001076:	7bbb      	ldrb	r3, [r7, #14]
  8001078:	3301      	adds	r3, #1
@@ -2363,31 +2363,31 @@ static void WriteChar(char c)
  80010a4:	200004b0 	.word	0x200004b0
  80010a8:	200004b1 	.word	0x200004b1
 
-080010ac <ssd1306_WriteString>:
+080010ac <sh1106_WriteString>:
 
-void ssd1306_WriteString(const char *str)
+void sh1106_WriteString(const char *str)
 {
  80010ac:	b580      	push	{r7, lr}
  80010ae:	b082      	sub	sp, #8
  80010b0:	af00      	add	r7, sp, #0
  80010b2:	6078      	str	r0, [r7, #4]
     while (*str) {
- 80010b4:	e013      	b.n	80010de <ssd1306_WriteString+0x32>
-        if (cursor_x + 6 > SSD1306_WIDTH) {   /* pindah baris jika sudah penuh */
- 80010b6:	4b0e      	ldr	r3, [pc, #56]	@ (80010f0 <ssd1306_WriteString+0x44>)
+ 80010b4:	e013      	b.n	80010de <sh1106_WriteString+0x32>
+        if (cursor_x + 6 > SH1106_WIDTH) {   /* pindah baris jika sudah penuh */
+ 80010b6:	4b0e      	ldr	r3, [pc, #56]	@ (80010f0 <sh1106_WriteString+0x44>)
  80010b8:	781b      	ldrb	r3, [r3, #0]
  80010ba:	2b7a      	cmp	r3, #122	@ 0x7a
- 80010bc:	d908      	bls.n	80010d0 <ssd1306_WriteString+0x24>
+ 80010bc:	d908      	bls.n	80010d0 <sh1106_WriteString+0x24>
             cursor_x = 0;
- 80010be:	4b0c      	ldr	r3, [pc, #48]	@ (80010f0 <ssd1306_WriteString+0x44>)
+ 80010be:	4b0c      	ldr	r3, [pc, #48]	@ (80010f0 <sh1106_WriteString+0x44>)
  80010c0:	2200      	movs	r2, #0
  80010c2:	701a      	strb	r2, [r3, #0]
             cursor_y += 8;
- 80010c4:	4b0b      	ldr	r3, [pc, #44]	@ (80010f4 <ssd1306_WriteString+0x48>)
+ 80010c4:	4b0b      	ldr	r3, [pc, #44]	@ (80010f4 <sh1106_WriteString+0x48>)
  80010c6:	781b      	ldrb	r3, [r3, #0]
  80010c8:	3308      	adds	r3, #8
  80010ca:	b2da      	uxtb	r2, r3
- 80010cc:	4b09      	ldr	r3, [pc, #36]	@ (80010f4 <ssd1306_WriteString+0x48>)
+ 80010cc:	4b09      	ldr	r3, [pc, #36]	@ (80010f4 <sh1106_WriteString+0x48>)
  80010ce:	701a      	strb	r2, [r3, #0]
         }
         WriteChar(*str++);
@@ -2401,7 +2401,7 @@ void ssd1306_WriteString(const char *str)
  80010de:	687b      	ldr	r3, [r7, #4]
  80010e0:	781b      	ldrb	r3, [r3, #0]
  80010e2:	2b00      	cmp	r3, #0
- 80010e4:	d1e7      	bne.n	80010b6 <ssd1306_WriteString+0xa>
+ 80010e4:	d1e7      	bne.n	80010b6 <sh1106_WriteString+0xa>
     }
 }
  80010e6:	bf00      	nop
@@ -2412,44 +2412,44 @@ void ssd1306_WriteString(const char *str)
  80010f0:	200004b0 	.word	0x200004b0
  80010f4:	200004b1 	.word	0x200004b1
 
-080010f8 <ssd1306_UpdateScreen>:
+080010f8 <sh1106_UpdateScreen>:
 
-void ssd1306_UpdateScreen(void)
+void sh1106_UpdateScreen(void)
 {
  80010f8:	b580      	push	{r7, lr}
  80010fa:	b082      	sub	sp, #8
  80010fc:	af00      	add	r7, sp, #0
-    for (uint8_t page = 0; page < SSD1306_HEIGHT / 8; page++) {
+    for (uint8_t page = 0; page < SH1106_HEIGHT / 8; page++) {
  80010fe:	2300      	movs	r3, #0
  8001100:	71fb      	strb	r3, [r7, #7]
- 8001102:	e017      	b.n	8001134 <ssd1306_UpdateScreen+0x3c>
+ 8001102:	e017      	b.n	8001134 <sh1106_UpdateScreen+0x3c>
         WriteCmd(0xB0 | page);                          /* pilih halaman */
  8001104:	79fb      	ldrb	r3, [r7, #7]
  8001106:	f063 034f 	orn	r3, r3, #79	@ 0x4f
  800110a:	b2db      	uxtb	r3, r3
  800110c:	4618      	mov	r0, r3
  800110e:	f7ff fe97 	bl	8000e40 <WriteCmd>
-        WriteCmd(0x00 | (SSD1306_COL_OFFSET & 0x0F));   /* kolom rendah */
+        WriteCmd(0x00 | (SH1106_COL_OFFSET & 0x0F));   /* kolom rendah */
  8001112:	2002      	movs	r0, #2
  8001114:	f7ff fe94 	bl	8000e40 <WriteCmd>
-        WriteCmd(0x10 | (SSD1306_COL_OFFSET >> 4));     /* kolom tinggi */
+        WriteCmd(0x10 | (SH1106_COL_OFFSET >> 4));     /* kolom tinggi */
  8001118:	2010      	movs	r0, #16
  800111a:	f7ff fe91 	bl	8000e40 <WriteCmd>
-        WriteData(&buffer[page * SSD1306_WIDTH], SSD1306_WIDTH);
+        WriteData(&buffer[page * SH1106_WIDTH], SH1106_WIDTH);
  800111e:	79fb      	ldrb	r3, [r7, #7]
  8001120:	01db      	lsls	r3, r3, #7
- 8001122:	4a08      	ldr	r2, [pc, #32]	@ (8001144 <ssd1306_UpdateScreen+0x4c>)
+ 8001122:	4a08      	ldr	r2, [pc, #32]	@ (8001144 <sh1106_UpdateScreen+0x4c>)
  8001124:	4413      	add	r3, r2
  8001126:	2180      	movs	r1, #128	@ 0x80
  8001128:	4618      	mov	r0, r3
  800112a:	f7ff fe98 	bl	8000e5e <WriteData>
-    for (uint8_t page = 0; page < SSD1306_HEIGHT / 8; page++) {
+    for (uint8_t page = 0; page < SH1106_HEIGHT / 8; page++) {
  800112e:	79fb      	ldrb	r3, [r7, #7]
  8001130:	3301      	adds	r3, #1
  8001132:	71fb      	strb	r3, [r7, #7]
  8001134:	79fb      	ldrb	r3, [r7, #7]
  8001136:	2b07      	cmp	r3, #7
- 8001138:	d9e4      	bls.n	8001104 <ssd1306_UpdateScreen+0xc>
+ 8001138:	d9e4      	bls.n	8001104 <sh1106_UpdateScreen+0xc>
     }
 }
  800113a:	bf00      	nop
@@ -2459,9 +2459,9 @@ void ssd1306_UpdateScreen(void)
  8001142:	bd80      	pop	{r7, pc}
  8001144:	200000b0 	.word	0x200000b0
 
-08001148 <ssd1306_FireWork>:
+08001148 <sh1106_FireWork>:
 
-void ssd1306_FireWork(uint32_t seed)
+void sh1106_FireWork(uint32_t seed)
 {
  8001148:	b580      	push	{r7, lr}
  800114a:	b0a4      	sub	sp, #144	@ 0x90
@@ -2472,9 +2472,9 @@ void ssd1306_FireWork(uint32_t seed)
     FwParticle p[FW_PARTICLES];
 
     /* Posisi ledakan diambil dari seed yang diberikan pemanggil */
-    uint8_t cx      = (uint8_t)(16 + (seed % (SSD1306_WIDTH - 32)));
+    uint8_t cx      = (uint8_t)(16 + (seed % (SH1106_WIDTH - 32)));
  8001150:	6879      	ldr	r1, [r7, #4]
- 8001152:	4bca      	ldr	r3, [pc, #808]	@ (800147c <ssd1306_FireWork+0x334>)
+ 8001152:	4bca      	ldr	r3, [pc, #808]	@ (800147c <sh1106_FireWork+0x334>)
  8001154:	fba3 2301 	umull	r2, r3, r3, r1
  8001158:	099a      	lsrs	r2, r3, #6
  800115a:	4613      	mov	r3, r2
@@ -2488,7 +2488,7 @@ void ssd1306_FireWork(uint32_t seed)
     uint8_t burst_y = (uint8_t)(14 + ((seed >> 8) % 20));
  800116c:	687b      	ldr	r3, [r7, #4]
  800116e:	0a19      	lsrs	r1, r3, #8
- 8001170:	4bc3      	ldr	r3, [pc, #780]	@ (8001480 <ssd1306_FireWork+0x338>)
+ 8001170:	4bc3      	ldr	r3, [pc, #780]	@ (8001480 <sh1106_FireWork+0x338>)
  8001172:	fba3 2301 	umull	r2, r3, r3, r1
  8001176:	091a      	lsrs	r2, r3, #4
  8001178:	4613      	mov	r3, r2
@@ -2501,21 +2501,21 @@ void ssd1306_FireWork(uint32_t seed)
  8001186:	f887 3089 	strb.w	r3, [r7, #137]	@ 0x89
 
     /* Fase 1: roket naik dari bawah layar */
-    for (int16_t y = SSD1306_HEIGHT - 1; y >= burst_y; y -= 3) {
+    for (int16_t y = SH1106_HEIGHT - 1; y >= burst_y; y -= 3) {
  800118a:	233f      	movs	r3, #63	@ 0x3f
  800118c:	f8a7 308e 	strh.w	r3, [r7, #142]	@ 0x8e
- 8001190:	e021      	b.n	80011d6 <ssd1306_FireWork+0x8e>
-        ssd1306_Fill(0);
+ 8001190:	e021      	b.n	80011d6 <sh1106_FireWork+0x8e>
+        sh1106_Fill(0);
  8001192:	2000      	movs	r0, #0
- 8001194:	f7ff fe98 	bl	8000ec8 <ssd1306_Fill>
-        ssd1306_SetPixel(cx, (uint8_t)y, 1);
+ 8001194:	f7ff fe98 	bl	8000ec8 <sh1106_Fill>
+        sh1106_SetPixel(cx, (uint8_t)y, 1);
  8001198:	f8b7 308e 	ldrh.w	r3, [r7, #142]	@ 0x8e
  800119c:	b2d9      	uxtb	r1, r3
  800119e:	f897 308a 	ldrb.w	r3, [r7, #138]	@ 0x8a
  80011a2:	2201      	movs	r2, #1
  80011a4:	4618      	mov	r0, r3
- 80011a6:	f7ff fea7 	bl	8000ef8 <ssd1306_SetPixel>
-        ssd1306_SetPixel(cx, (uint8_t)(y + 1), 1);   /* ekor roket */
+ 80011a6:	f7ff fea7 	bl	8000ef8 <sh1106_SetPixel>
+        sh1106_SetPixel(cx, (uint8_t)(y + 1), 1);   /* ekor roket */
  80011aa:	f8b7 308e 	ldrh.w	r3, [r7, #142]	@ 0x8e
  80011ae:	b2db      	uxtb	r3, r3
  80011b0:	3301      	adds	r3, #1
@@ -2523,13 +2523,13 @@ void ssd1306_FireWork(uint32_t seed)
  80011b4:	f897 308a 	ldrb.w	r3, [r7, #138]	@ 0x8a
  80011b8:	2201      	movs	r2, #1
  80011ba:	4618      	mov	r0, r3
- 80011bc:	f7ff fe9c 	bl	8000ef8 <ssd1306_SetPixel>
-        ssd1306_UpdateScreen();
- 80011c0:	f7ff ff9a 	bl	80010f8 <ssd1306_UpdateScreen>
+ 80011bc:	f7ff fe9c 	bl	8000ef8 <sh1106_SetPixel>
+        sh1106_UpdateScreen();
+ 80011c0:	f7ff ff9a 	bl	80010f8 <sh1106_UpdateScreen>
         Delay_ms(15);
  80011c4:	200f      	movs	r0, #15
  80011c6:	f7ff f8af 	bl	8000328 <Delay_ms>
-    for (int16_t y = SSD1306_HEIGHT - 1; y >= burst_y; y -= 3) {
+    for (int16_t y = SH1106_HEIGHT - 1; y >= burst_y; y -= 3) {
  80011ca:	f8b7 308e 	ldrh.w	r3, [r7, #142]	@ 0x8e
  80011ce:	3b03      	subs	r3, #3
  80011d0:	b29b      	uxth	r3, r3
@@ -2537,14 +2537,14 @@ void ssd1306_FireWork(uint32_t seed)
  80011d6:	f9b7 208e 	ldrsh.w	r2, [r7, #142]	@ 0x8e
  80011da:	f897 3089 	ldrb.w	r3, [r7, #137]	@ 0x89
  80011de:	429a      	cmp	r2, r3
- 80011e0:	dad7      	bge.n	8001192 <ssd1306_FireWork+0x4a>
+ 80011e0:	dad7      	bge.n	8001192 <sh1106_FireWork+0x4a>
     }
 
     /* Inisialisasi partikel ledakan */
     for (uint8_t i = 0; i < FW_PARTICLES; i++) {
  80011e2:	2300      	movs	r3, #0
  80011e4:	f887 308d 	strb.w	r3, [r7, #141]	@ 0x8d
- 80011e8:	e05d      	b.n	80012a6 <ssd1306_FireWork+0x15e>
+ 80011e8:	e05d      	b.n	80012a6 <sh1106_FireWork+0x15e>
         p[i].x    = (int16_t)cx << 4;
  80011ea:	f897 308a 	ldrb.w	r3, [r7, #138]	@ 0x8a
  80011ee:	b21b      	sxth	r3, r3
@@ -2577,7 +2577,7 @@ void ssd1306_FireWork(uint32_t seed)
  8001228:	801a      	strh	r2, [r3, #0]
         p[i].vx   = dir_cos[i] * 2;
  800122a:	f897 308d 	ldrb.w	r3, [r7, #141]	@ 0x8d
- 800122e:	4a95      	ldr	r2, [pc, #596]	@ (8001484 <ssd1306_FireWork+0x33c>)
+ 800122e:	4a95      	ldr	r2, [pc, #596]	@ (8001484 <sh1106_FireWork+0x33c>)
  8001230:	56d3      	ldrsb	r3, [r2, r3]
  8001232:	b29b      	uxth	r3, r3
  8001234:	005b      	lsls	r3, r3, #1
@@ -2595,7 +2595,7 @@ void ssd1306_FireWork(uint32_t seed)
  800124e:	801a      	strh	r2, [r3, #0]
         p[i].vy   = dir_sin[i] * 2;
  8001250:	f897 308d 	ldrb.w	r3, [r7, #141]	@ 0x8d
- 8001254:	4a8c      	ldr	r2, [pc, #560]	@ (8001488 <ssd1306_FireWork+0x340>)
+ 8001254:	4a8c      	ldr	r2, [pc, #560]	@ (8001488 <sh1106_FireWork+0x340>)
  8001256:	56d3      	ldrsb	r3, [r2, r3]
  8001258:	b29b      	uxth	r3, r3
  800125a:	005b      	lsls	r3, r3, #1
@@ -2634,22 +2634,22 @@ void ssd1306_FireWork(uint32_t seed)
  80012a2:	f887 308d 	strb.w	r3, [r7, #141]	@ 0x8d
  80012a6:	f897 308d 	ldrb.w	r3, [r7, #141]	@ 0x8d
  80012aa:	2b0b      	cmp	r3, #11
- 80012ac:	d99d      	bls.n	80011ea <ssd1306_FireWork+0xa2>
+ 80012ac:	d99d      	bls.n	80011ea <sh1106_FireWork+0xa2>
     }
 
     /* Fase 2: partikel menyebar dan jatuh karena gravitasi */
     for (uint8_t f = 0; f < FW_FRAMES; f++) {
  80012ae:	2300      	movs	r3, #0
  80012b0:	f887 308c 	strb.w	r3, [r7, #140]	@ 0x8c
- 80012b4:	e0ff      	b.n	80014b6 <ssd1306_FireWork+0x36e>
-        ssd1306_Fill(0);
+ 80012b4:	e0ff      	b.n	80014b6 <sh1106_FireWork+0x36e>
+        sh1106_Fill(0);
  80012b6:	2000      	movs	r0, #0
- 80012b8:	f7ff fe06 	bl	8000ec8 <ssd1306_Fill>
+ 80012b8:	f7ff fe06 	bl	8000ec8 <sh1106_Fill>
 
         for (uint8_t i = 0; i < FW_PARTICLES; i++) {
  80012bc:	2300      	movs	r3, #0
  80012be:	f887 308b 	strb.w	r3, [r7, #139]	@ 0x8b
- 80012c2:	e0e9      	b.n	8001498 <ssd1306_FireWork+0x350>
+ 80012c2:	e0e9      	b.n	8001498 <sh1106_FireWork+0x350>
             if (p[i].life == 0) continue;
  80012c4:	f897 208b 	ldrb.w	r2, [r7, #139]	@ 0x8b
  80012c8:	4613      	mov	r3, r2
@@ -2661,7 +2661,7 @@ void ssd1306_FireWork(uint32_t seed)
  80012d4:	3b7c      	subs	r3, #124	@ 0x7c
  80012d6:	781b      	ldrb	r3, [r3, #0]
  80012d8:	2b00      	cmp	r3, #0
- 80012da:	f000 80cc 	beq.w	8001476 <ssd1306_FireWork+0x32e>
+ 80012da:	f000 80cc 	beq.w	8001476 <sh1106_FireWork+0x32e>
 
             p[i].life--;
  80012de:	f897 208b 	ldrb.w	r2, [r7, #139]	@ 0x8b
@@ -2802,19 +2802,19 @@ void ssd1306_FireWork(uint32_t seed)
  8001406:	111b      	asrs	r3, r3, #4
  8001408:	f8a7 3084 	strh.w	r3, [r7, #132]	@ 0x84
 
-            if (px < 0 || px >= SSD1306_WIDTH || py < 0 || py >= SSD1306_HEIGHT) continue;
+            if (px < 0 || px >= SH1106_WIDTH || py < 0 || py >= SH1106_HEIGHT) continue;
  800140c:	f9b7 3086 	ldrsh.w	r3, [r7, #134]	@ 0x86
  8001410:	2b00      	cmp	r3, #0
- 8001412:	db3b      	blt.n	800148c <ssd1306_FireWork+0x344>
+ 8001412:	db3b      	blt.n	800148c <sh1106_FireWork+0x344>
  8001414:	f9b7 3086 	ldrsh.w	r3, [r7, #134]	@ 0x86
  8001418:	2b7f      	cmp	r3, #127	@ 0x7f
- 800141a:	dc37      	bgt.n	800148c <ssd1306_FireWork+0x344>
+ 800141a:	dc37      	bgt.n	800148c <sh1106_FireWork+0x344>
  800141c:	f9b7 3084 	ldrsh.w	r3, [r7, #132]	@ 0x84
  8001420:	2b00      	cmp	r3, #0
- 8001422:	db33      	blt.n	800148c <ssd1306_FireWork+0x344>
+ 8001422:	db33      	blt.n	800148c <sh1106_FireWork+0x344>
  8001424:	f9b7 3084 	ldrsh.w	r3, [r7, #132]	@ 0x84
  8001428:	2b3f      	cmp	r3, #63	@ 0x3f
- 800142a:	dc2f      	bgt.n	800148c <ssd1306_FireWork+0x344>
+ 800142a:	dc2f      	bgt.n	800148c <sh1106_FireWork+0x344>
 
             /* Efek pudar: saat hampir habis, partikel berkedip */
             if (p[i].life > 6 || (p[i].life & 1)) {
@@ -2828,7 +2828,7 @@ void ssd1306_FireWork(uint32_t seed)
  800143c:	3b7c      	subs	r3, #124	@ 0x7c
  800143e:	781b      	ldrb	r3, [r3, #0]
  8001440:	2b06      	cmp	r3, #6
- 8001442:	d80d      	bhi.n	8001460 <ssd1306_FireWork+0x318>
+ 8001442:	d80d      	bhi.n	8001460 <sh1106_FireWork+0x318>
  8001444:	f897 208b 	ldrb.w	r2, [r7, #139]	@ 0x8b
  8001448:	4613      	mov	r3, r2
  800144a:	009b      	lsls	r3, r3, #2
@@ -2840,25 +2840,25 @@ void ssd1306_FireWork(uint32_t seed)
  8001456:	781b      	ldrb	r3, [r3, #0]
  8001458:	f003 0301 	and.w	r3, r3, #1
  800145c:	2b00      	cmp	r3, #0
- 800145e:	d016      	beq.n	800148e <ssd1306_FireWork+0x346>
-                ssd1306_SetPixel((uint8_t)px, (uint8_t)py, 1);
+ 800145e:	d016      	beq.n	800148e <sh1106_FireWork+0x346>
+                sh1106_SetPixel((uint8_t)px, (uint8_t)py, 1);
  8001460:	f8b7 3086 	ldrh.w	r3, [r7, #134]	@ 0x86
  8001464:	b2db      	uxtb	r3, r3
  8001466:	f8b7 2084 	ldrh.w	r2, [r7, #132]	@ 0x84
  800146a:	b2d1      	uxtb	r1, r2
  800146c:	2201      	movs	r2, #1
  800146e:	4618      	mov	r0, r3
- 8001470:	f7ff fd42 	bl	8000ef8 <ssd1306_SetPixel>
- 8001474:	e00b      	b.n	800148e <ssd1306_FireWork+0x346>
+ 8001470:	f7ff fd42 	bl	8000ef8 <sh1106_SetPixel>
+ 8001474:	e00b      	b.n	800148e <sh1106_FireWork+0x346>
             if (p[i].life == 0) continue;
  8001476:	bf00      	nop
- 8001478:	e009      	b.n	800148e <ssd1306_FireWork+0x346>
+ 8001478:	e009      	b.n	800148e <sh1106_FireWork+0x346>
  800147a:	bf00      	nop
  800147c:	aaaaaaab 	.word	0xaaaaaaab
  8001480:	cccccccd 	.word	0xcccccccd
  8001484:	08002268 	.word	0x08002268
  8001488:	08002274 	.word	0x08002274
-            if (px < 0 || px >= SSD1306_WIDTH || py < 0 || py >= SSD1306_HEIGHT) continue;
+            if (px < 0 || px >= SH1106_WIDTH || py < 0 || py >= SH1106_HEIGHT) continue;
  800148c:	bf00      	nop
         for (uint8_t i = 0; i < FW_PARTICLES; i++) {
  800148e:	f897 308b 	ldrb.w	r3, [r7, #139]	@ 0x8b
@@ -2866,12 +2866,12 @@ void ssd1306_FireWork(uint32_t seed)
  8001494:	f887 308b 	strb.w	r3, [r7, #139]	@ 0x8b
  8001498:	f897 308b 	ldrb.w	r3, [r7, #139]	@ 0x8b
  800149c:	2b0b      	cmp	r3, #11
- 800149e:	f67f af11 	bls.w	80012c4 <ssd1306_FireWork+0x17c>
+ 800149e:	f67f af11 	bls.w	80012c4 <sh1106_FireWork+0x17c>
             }
         }
 
-        ssd1306_UpdateScreen();
- 80014a2:	f7ff fe29 	bl	80010f8 <ssd1306_UpdateScreen>
+        sh1106_UpdateScreen();
+ 80014a2:	f7ff fe29 	bl	80010f8 <sh1106_UpdateScreen>
         Delay_ms(40);
  80014a6:	2028      	movs	r0, #40	@ 0x28
  80014a8:	f7fe ff3e 	bl	8000328 <Delay_ms>
@@ -2881,14 +2881,14 @@ void ssd1306_FireWork(uint32_t seed)
  80014b2:	f887 308c 	strb.w	r3, [r7, #140]	@ 0x8c
  80014b6:	f897 308c 	ldrb.w	r3, [r7, #140]	@ 0x8c
  80014ba:	2b1d      	cmp	r3, #29
- 80014bc:	f67f aefb 	bls.w	80012b6 <ssd1306_FireWork+0x16e>
+ 80014bc:	f67f aefb 	bls.w	80012b6 <sh1106_FireWork+0x16e>
     }
 
-    ssd1306_Fill(0);
+    sh1106_Fill(0);
  80014c0:	2000      	movs	r0, #0
- 80014c2:	f7ff fd01 	bl	8000ec8 <ssd1306_Fill>
-    ssd1306_UpdateScreen();
- 80014c6:	f7ff fe17 	bl	80010f8 <ssd1306_UpdateScreen>
+ 80014c2:	f7ff fd01 	bl	8000ec8 <sh1106_Fill>
+    sh1106_UpdateScreen();
+ 80014c6:	f7ff fe17 	bl	80010f8 <sh1106_UpdateScreen>
 }
  80014ca:	bf00      	nop
  80014cc:	3790      	adds	r7, #144	@ 0x90

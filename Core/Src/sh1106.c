@@ -1,5 +1,4 @@
-/* ssd1306.c - driver OLED SSD1306/SH1106 dengan register CMSIS (tanpa HAL) */
-#include "ssd1306.h"
+#include <sh1106.h>
 #include <string.h>
 
 /* Didefinisikan di main.c. Menunggu ms milidetik memakai TIM3 */
@@ -7,7 +6,7 @@ void Delay_ms(uint32_t ms);
 
 #define I2C_TIMEOUT  100000UL
 
-static uint8_t buffer[SSD1306_WIDTH * SSD1306_HEIGHT / 8];   /* 1024 byte */
+static uint8_t buffer[SH1106_WIDTH * SH1106_HEIGHT / 8];   /* 1024 byte */
 static uint8_t cursor_x = 0;
 static uint8_t cursor_y = 0;
 
@@ -131,7 +130,7 @@ static int I2C1_Write(uint8_t control, const uint8_t *data, uint16_t len)
     I2C1->CR1 |= I2C_CR1_START;
     if (I2C1_WaitSR1(I2C_SR1_SB)) return -1;
 
-    I2C1->DR = SSD1306_I2C_ADDR;
+    I2C1->DR = SH1106_I2C_ADDR;
     if (I2C1_WaitSR1(I2C_SR1_ADDR)) return -1;
 
     /* Hapus flag ADDR dengan membaca SR1 lalu SR2 */
@@ -165,7 +164,7 @@ static void WriteData(const uint8_t *data, uint16_t len)
 
 /* ---------- Driver OLED ---------- */
 
-void ssd1306_Init(void)
+void sh1106_Init(void)
 {
     I2C1_Init();
     Delay_ms(100);   /* beri waktu supaya tegangan stabil */
@@ -176,11 +175,7 @@ void ssd1306_Init(void)
         0xA8, 0x3F,  /* multiplex ratio: 64 baris */
         0xD3, 0x00,  /* display offset: 0 */
         0x40,        /* start line: 0 */
-#if OLED_SH1106
         0xAD, 0x8B,  /* DC-DC converter ON (versi SH1106) */
-#else
-        0x8D, 0x14,  /* charge pump ON (versi SSD1306) */
-#endif
         0xA1,        /* segment remap */
         0xC8,        /* COM output scan direction */
         0xDA, 0x12,  /* konfigurasi COM pin untuk 128x64 */
@@ -197,27 +192,27 @@ void ssd1306_Init(void)
         WriteCmd(init_cmd[i]);
     }
 
-    ssd1306_Fill(0);
-    ssd1306_UpdateScreen();
+    sh1106_Fill(0);
+    sh1106_UpdateScreen();
 }
 
-void ssd1306_Fill(uint8_t on)
+void sh1106_Fill(uint8_t on)
 {
     memset(buffer, on ? 0xFF : 0x00, sizeof(buffer));
 }
 
-void ssd1306_SetPixel(uint8_t x, uint8_t y, uint8_t on)
+void sh1106_SetPixel(uint8_t x, uint8_t y, uint8_t on)
 {
-    if (x >= SSD1306_WIDTH || y >= SSD1306_HEIGHT) return;
+    if (x >= SH1106_WIDTH || y >= SH1106_HEIGHT) return;
 
-    uint16_t index = x + (y / 8) * SSD1306_WIDTH;
+    uint16_t index = x + (y / 8) * SH1106_WIDTH;
     uint8_t  bit   = 1 << (y % 8);
 
     if (on) buffer[index] |= bit;
     else    buffer[index] &= ~bit;
 }
 
-void ssd1306_SetCursor(uint8_t x, uint8_t y)
+void sh1106_SetCursor(uint8_t x, uint8_t y)
 {
     cursor_x = x;
     cursor_y = y;
@@ -238,16 +233,16 @@ static void WriteChar(char c)
 
     for (uint8_t col = 0; col < 5; col++) {
         for (uint8_t row = 0; row < 7; row++) {
-            ssd1306_SetPixel(cursor_x + col, cursor_y + row, (glyph[col] >> row) & 0x01);
+            sh1106_SetPixel(cursor_x + col, cursor_y + row, (glyph[col] >> row) & 0x01);
         }
     }
     cursor_x += 6;   /* 5 kolom huruf + 1 kolom spasi */
 }
 
-void ssd1306_WriteString(const char *str)
+void sh1106_WriteString(const char *str)
 {
     while (*str) {
-        if (cursor_x + 6 > SSD1306_WIDTH) {   /* pindah baris jika sudah penuh */
+        if (cursor_x + 6 > SH1106_WIDTH) {   /* pindah baris jika sudah penuh */
             cursor_x = 0;
             cursor_y += 8;
         }
@@ -255,17 +250,17 @@ void ssd1306_WriteString(const char *str)
     }
 }
 
-void ssd1306_UpdateScreen(void)
+void sh1106_UpdateScreen(void)
 {
-    for (uint8_t page = 0; page < SSD1306_HEIGHT / 8; page++) {
+    for (uint8_t page = 0; page < SH1106_HEIGHT / 8; page++) {
         WriteCmd(0xB0 | page);                          /* pilih halaman */
-        WriteCmd(0x00 | (SSD1306_COL_OFFSET & 0x0F));   /* kolom rendah */
-        WriteCmd(0x10 | (SSD1306_COL_OFFSET >> 4));     /* kolom tinggi */
-        WriteData(&buffer[page * SSD1306_WIDTH], SSD1306_WIDTH);
+        WriteCmd(0x00 | (SH1106_COL_OFFSET & 0x0F));   /* kolom rendah */
+        WriteCmd(0x10 | (SH1106_COL_OFFSET >> 4));     /* kolom tinggi */
+        WriteData(&buffer[page * SH1106_WIDTH], SH1106_WIDTH);
     }
 }
 
-void ssd1306_FireWork(uint32_t seed)
+void sh1106_FireWork(uint32_t seed)
 {
     /* Arah 12 sudut (30 derajat per langkah), dikali 16 (fixed point) */
     static const int8_t dir_cos[FW_PARTICLES] = { 16, 14,  8,  0, -8,-14,-16,-14, -8,  0,  8, 14};
@@ -274,15 +269,15 @@ void ssd1306_FireWork(uint32_t seed)
     FwParticle p[FW_PARTICLES];
 
     /* Posisi ledakan diambil dari seed yang diberikan pemanggil */
-    uint8_t cx      = (uint8_t)(16 + (seed % (SSD1306_WIDTH - 32)));
+    uint8_t cx      = (uint8_t)(16 + (seed % (SH1106_WIDTH - 32)));
     uint8_t burst_y = (uint8_t)(14 + ((seed >> 8) % 20));
 
     /* Fase 1: roket naik dari bawah layar */
-    for (int16_t y = SSD1306_HEIGHT - 1; y >= burst_y; y -= 3) {
-        ssd1306_Fill(0);
-        ssd1306_SetPixel(cx, (uint8_t)y, 1);
-        ssd1306_SetPixel(cx, (uint8_t)(y + 1), 1);   /* ekor roket */
-        ssd1306_UpdateScreen();
+    for (int16_t y = SH1106_HEIGHT - 1; y >= burst_y; y -= 3) {
+        sh1106_Fill(0);
+        sh1106_SetPixel(cx, (uint8_t)y, 1);
+        sh1106_SetPixel(cx, (uint8_t)(y + 1), 1);   /* ekor roket */
+        sh1106_UpdateScreen();
         Delay_ms(15);
     }
 
@@ -297,7 +292,7 @@ void ssd1306_FireWork(uint32_t seed)
 
     /* Fase 2: partikel menyebar dan jatuh karena gravitasi */
     for (uint8_t f = 0; f < FW_FRAMES; f++) {
-        ssd1306_Fill(0);
+        sh1106_Fill(0);
 
         for (uint8_t i = 0; i < FW_PARTICLES; i++) {
             if (p[i].life == 0) continue;
@@ -310,18 +305,18 @@ void ssd1306_FireWork(uint32_t seed)
             int16_t px = p[i].x >> 4;
             int16_t py = p[i].y >> 4;
 
-            if (px < 0 || px >= SSD1306_WIDTH || py < 0 || py >= SSD1306_HEIGHT) continue;
+            if (px < 0 || px >= SH1106_WIDTH || py < 0 || py >= SH1106_HEIGHT) continue;
 
             /* Efek pudar: saat hampir habis, partikel berkedip */
             if (p[i].life > 6 || (p[i].life & 1)) {
-                ssd1306_SetPixel((uint8_t)px, (uint8_t)py, 1);
+                sh1106_SetPixel((uint8_t)px, (uint8_t)py, 1);
             }
         }
 
-        ssd1306_UpdateScreen();
+        sh1106_UpdateScreen();
         Delay_ms(40);
     }
 
-    ssd1306_Fill(0);
-    ssd1306_UpdateScreen();
+    sh1106_Fill(0);
+    sh1106_UpdateScreen();
 }

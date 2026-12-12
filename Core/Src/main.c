@@ -1,9 +1,8 @@
-/* main.c - versi CMSIS murni (tanpa HAL) */
+#include "sh1106.h"
 #include "stm32f4xx.h"
-#include "ssd1306.h"
-#include <stddef.h>   /* NULL */
-#include <stdio.h>    /* snprintf */
-#include <string.h>   /* memcpy */
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
 
 /* ---------- Pin (semua di GPIOA) ---------- */
 #define PIN_BTN_FALSE    1     /* PA1: tombol A1 = FALSE */
@@ -19,7 +18,7 @@
 #define LOSE_FEEDBACK_MS   1500
 #define TOTAL_QUESTIONS    10      /* ubah ke 25 untuk versi final */
 #define MAX_LEVEL          5
-#define OLED_COLS          (SSD1306_WIDTH / 6)   /* 21 karakter per baris */
+#define OLED_COLS          (SH1106_WIDTH / 6)   /* 21 karakter per baris */
 
 /* ---------- Tipe data ---------- */
 typedef enum {
@@ -93,7 +92,7 @@ static inline uint32_t Millis(void)
     return game_ms;
 }
 
-/* Dipakai juga oleh ssd1306.c. Hanya berjalan setelah TIM3 aktif */
+/* Dipakai juga oleh sh1106.c. Hanya berjalan setelah TIM3 aktif */
 void Delay_ms(uint32_t ms)
 {
     uint32_t start = Millis();
@@ -263,8 +262,8 @@ static void OLED_PrintWrapped(const char *s, uint8_t y)
 
         memcpy(line, s, len);
         line[len] = '\0';
-        ssd1306_SetCursor(0, y);
-        ssd1306_WriteString(line);
+        sh1106_SetCursor(0, y);
+        sh1106_WriteString(line);
 
         s += len;
         while (*s == ' ')
@@ -291,26 +290,26 @@ static void Display_Draw(void)
 {
     char buf[24];
 
-    ssd1306_Fill(0);
+    sh1106_Fill(0);
 
     /* Baris 0: state saat ini */
     snprintf(buf, sizeof(buf), "STATE %s", StateName(game_state));
-    ssd1306_SetCursor(0, 0);
-    ssd1306_WriteString(buf);
+    sh1106_SetCursor(0, 0);
+    sh1106_WriteString(buf);
 
     /* Baris 1: streak dan level */
     snprintf(buf, sizeof(buf), "STREAK %u  LEVEL %u",
              (unsigned int)streak, (unsigned int)level);
-    ssd1306_SetCursor(0, 8);
-    ssd1306_WriteString(buf);
+    sh1106_SetCursor(0, 8);
+    sh1106_WriteString(buf);
 
     /* Baris 2: countdown, hanya saat PLAYING */
     if (game_state == STATE_PLAYING)
     {
         snprintf(buf, sizeof(buf), "SISA WAKTU %lu",
                  (unsigned long)Countdown_Seconds());
-        ssd1306_SetCursor(0, 16);
-        ssd1306_WriteString(buf);
+        sh1106_SetCursor(0, 16);
+        sh1106_WriteString(buf);
     }
 
     /* Baris 3 sampai 5: soal atau pesan */
@@ -319,11 +318,11 @@ static void Display_Draw(void)
     /* Baris 7: petunjuk tombol, hanya saat PLAYING */
     if (game_state == STATE_PLAYING)
     {
-        ssd1306_SetCursor(0, 56);
-        ssd1306_WriteString("A2 TRUE   A1 FALSE");
+        sh1106_SetCursor(0, 56);
+        sh1106_WriteString("A2 TRUE   A1 FALSE");
     }
 
-    ssd1306_UpdateScreen();
+    sh1106_UpdateScreen();
 }
 
 /* ---------- Logika permainan ---------- */
@@ -371,7 +370,7 @@ static void Game_Celebrate(void)
 {
     for (uint8_t i = 0; i < 3; i++)
     {
-        ssd1306_FireWork(Millis() + (uint32_t)i * 97UL);   /* seed beda tiap kembang api */
+        sh1106_FireWork(Millis() + (uint32_t)i * 97UL);   /* seed beda tiap kembang api */
         Delay_ms(300);
     }
 }
@@ -475,8 +474,8 @@ static void Game_Update(void)
 int main(void)
 {
     GPIO_Init();
-    TIM3_Init_1ms();    /* harus sebelum ssd1306_Init, karena Delay_ms memakai TIM3 */
-    ssd1306_Init();
+    TIM3_Init_1ms();    /* harus sebelum sh1106_Init, karena Delay_ms memakai TIM3 */
+    sh1106_Init();
 
     while (1)
     {
