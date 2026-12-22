@@ -38,14 +38,6 @@ typedef struct {
     uint32_t off_ms;         /* lama diam (0 = bunyi terus) */
 } BuzzerPattern;
 
-typedef struct {
-    uint32_t pin;            /* nomor pin di GPIOA */
-    uint8_t  stable;         /* status setelah debounce: 1 = ditekan */
-    uint8_t  raw_last;       /* pembacaan terakhir */
-    uint32_t change_time;    /* kapan pembacaan terakhir berubah */
-    uint8_t  press_event;    /* 1 = baru ditekan, dibaca sekali */
-} Button;
-
 /* ---------- Bank soal ---------- */
 static const Question QUESTIONS[TOTAL_QUESTIONS] = {
     /* Level 1 */
@@ -67,9 +59,6 @@ static const Question QUESTIONS[TOTAL_QUESTIONS] = {
 
 /* ---------- Variabel global ---------- */
 static volatile uint32_t game_ms = 0;    /* naik 1 setiap 1 ms, dari TIM3 */
-
-static Button btn_true  = { .pin = PIN_BTN_TRUE };
-static Button btn_false = { .pin = PIN_BTN_FALSE };
 
 static const BuzzerPattern PATTERN_WIN  = { 1, 0 };       /* bunyi terus menerus */
 static const BuzzerPattern PATTERN_LOSE = { 100, 100 };   /* putus-putus */
@@ -166,6 +155,70 @@ void TIM3_IRQHandler(void)
     }
 }
 
+static volatile uint8_t  evt_true  = 0;   /* 1 = ada penekanan A2 yang belum diproses */
+static volatile uint8_t  evt_false = 0;   /* 1 = ada penekanan A1 yang belum diproses */
+static volatile uint32_t last_true  = 0;  /* waktu penekanan diterima terakhir */
+static volatile uint32_t last_false = 0;
+
+static void EXTI_Buttons_Init(void)
+{
+    RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;   /* clock SYSCFG untuk memilih port EXTI */
+
+    EXTI->PR  = (1UL << PIN_BTN_FALSE) | (1UL << PIN_BTN_TRUE);  /* bersihkan flag lama */
+    EXTI->IMR |= (1UL << PIN_BTN_FALSE) | (1UL << PIN_BTN_TRUE); /* aktifkan line */
+    EXTI->FTSR |= (1UL << PIN_BTN_FALSE) | (1UL << PIN_BTN_TRUE); /* tepi turun = tekan */
+    EXTI->RTSR |= (1UL << PIN_BTN_FALSE) | (1UL << PIN_BTN_TRUE);
+
+    NVIC_SetPriority(EXTI1_IRQn, 1);   /* prioritas lebih tinggi dari TIM3 (2) */
+    NVIC_SetPriority(EXTI2_IRQn, 1);
+    NVIC_EnableIRQ(EXTI1_IRQn);
+    NVIC_EnableIRQ(EXTI2_IRQn);
+}
+
+void EXTI1_IRQHandler(void)
+{
+    if (EXTI->PR & (1UL << PIN_BTN_FALSE))
+    {
+        EXTI->PR = (1UL << PIN_BTN_FALSE);
+
+        if (Pin_Read(PIN_BTN_FALSE) == 0)          /* tepi turun: ditekan */
+        {
+            Pin_Set(PIN_LED_FALSE, 1);
+            if ((game_ms - last_false) >= DEBOUNCE_MS)
+            {
+                last_false = game_ms;
+                evt_false  = 1;
+            }
+        }
+        else                                       /* tepi naik: dilepas */
+        {
+            Pin_Set(PIN_LED_FALSE, 0);
+        }
+    }
+}
+
+void EXTI2_IRQHandler(void)
+{
+    if (EXTI->PR & (1UL << PIN_BTN_TRUE))
+    {
+        EXTI->PR = (1UL << PIN_BTN_TRUE);          /* hapus flag dengan menulis 1 */
+
+        if (Pin_Read(PIN_BTN_TRUE) == 0)           /* tepi turun: ditekan */
+        {
+            Pin_Set(PIN_LED_TRUE, 1);
+            if ((game_ms - last_true) >= DEBOUNCE_MS)
+            {
+                last_true = game_ms;
+                evt_true  = 1;
+            }
+        }
+        else                                       /* tepi naik: dilepas */
+        {
+            Pin_Set(PIN_LED_TRUE, 0);
+        }
+    }
+}
+
 /* ---------- Buzzer (tanpa delay) ---------- */
 static void Buzzer_Update(const BuzzerPattern *p)
 {
@@ -192,34 +245,6 @@ static void Buzzer_Update(const BuzzerPattern *p)
         buzzer_state = !buzzer_state;
         Pin_Set(PIN_BUZZER, buzzer_state);
     }
-}
-
-/* ---------- Tombol dengan debounce ---------- */
-static void Button_Update(Button *b)
-{
-    uint8_t  raw = (Pin_Read(b->pin) == 0);   /* aktif LOW: 1 = ditekan */
-    uint32_t now = Millis();
-
-    if (raw != b->raw_last)
-    {
-        b->raw_last    = raw;
-        b->change_time = now;
-    }
-    else if ((raw != b->stable) && ((now - b->change_time) >= DEBOUNCE_MS))
-    {
-        b->stable = raw;
-        if (raw)
-        {
-            b->press_event = 1;   /* transisi lepas ke tekan */
-        }
-    }
-}
-
-static uint8_t Button_Event(Button *b)
-{
-    uint8_t e = b->press_event;
-    b->press_event = 0;
-    return e;
 }
 
 /* ---------- Tampilan OLED ---------- */
@@ -378,12 +403,13 @@ static void Game_Celebrate(void)
 /* Dipanggil dari while (1) */
 static void Game_Update(void)
 {
-    uint32_t now = Millis();
-
-    Button_Update(&btn_true);
-    Button_Update(&btn_false);
-    uint8_t t_evt = Button_Event(&btn_true);
-    uint8_t f_evt = Button_Event(&btn_false);
+	uint32_t now = Millis();
+	__disable_irq();              /* baca dan bersihkan flag tanpa race dengan ISR */
+	uint8_t t_evt = evt_true;
+	uint8_t f_evt = evt_false;
+	evt_true  = 0;
+	evt_false = 0;
+	__enable_irq();
 
     switch (game_state)
     {
@@ -423,8 +449,10 @@ static void Game_Update(void)
                     Game_Celebrate();
 
                     /* Buang tekanan tombol yang terjadi selama animasi */
-                    Button_Event(&btn_true);
-                    Button_Event(&btn_false);
+                    __disable_irq();
+                    evt_true  = 0;
+                    evt_false = 0;
+                    __enable_irq();
 
                     streak      = 0;
                     level       = 1;
@@ -446,10 +474,6 @@ static void Game_Update(void)
             }
             break;
     }
-
-    /* LED mengikuti tombol yang ditahan */
-    Pin_Set(PIN_LED_TRUE,  btn_true.stable);
-    Pin_Set(PIN_LED_FALSE, btn_false.stable);
 
     /* Buzzer mengikuti state */
     if (game_state == STATE_WIN)       Buzzer_Update(&PATTERN_WIN);
@@ -474,6 +498,7 @@ static void Game_Update(void)
 int main(void)
 {
     GPIO_Init();
+    EXTI_Buttons_Init();
     TIM3_Init_1ms();    /* harus sebelum sh1106_Init, karena Delay_ms memakai TIM3 */
     sh1106_Init();
 
