@@ -66,9 +66,6 @@ static const uint8_t font5x7[37][5] = {
 
 static void I2C1_Init(void)
 {
-    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN;   /* clock GPIOB */
-    RCC->APB1ENR |= RCC_APB1ENR_I2C1EN;    /* clock I2C1 */
-
     /* PB6 dan PB7: alternate function, open-drain, AF4 */
     GPIOB->MODER   &= ~((3UL << (6 * 2)) | (3UL << (7 * 2)));
     GPIOB->MODER   |=  ((2UL << (6 * 2)) | (2UL << (7 * 2)));

@@ -9,7 +9,7 @@
 #define PIN_BTN_TRUE     2     /* PA2: tombol A2 = TRUE */
 #define PIN_LED_TRUE     4     /* PA4: LED hijau */
 #define PIN_LED_FALSE    5     /* PA5: LED merah */
-#define PIN_BUZZER      11     /* PA11: buzzer lewat resistor 220 ohm */
+#define PIN_BUZZER      11     /* PA11: TIM1_CH4 (AF1), PWM ke buzzer passive */
 
 /* ---------- Konfigurasi permainan ---------- */
 #define DEBOUNCE_MS        30
@@ -110,28 +110,34 @@ static void Pin_Config(uint32_t pin, uint32_t mode, uint32_t pull)
     GPIOA->OTYPER &= ~(1UL << pin);   /* push-pull */
 }
 
+/* ---------- RCC: aktifkan clock semua periferal ---------- */
+static void RCC_Init(void)
+{
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;   /* GPIOA: tombol, LED, buzzer */
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN;   /* GPIOB: PB6 dan PB7 untuk I2C1 */
+    RCC->APB1ENR |= RCC_APB1ENR_I2C1EN;    /* I2C1 ke OLED SH1106 */
+    RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;    /* TIM3: time base 1 ms */
+    RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;  /* SYSCFG: routing EXTI */
+    RCC->APB2ENR |= RCC_APB2ENR_TIM1EN;    /* TIM1: PWM buzzer (PA11 = TIM1_CH4) */
+    /* Clock sistem: HSI 16 MHz (default setelah reset), tanpa PLL */
+}
+
 static void GPIO_Init(void)
 {
-    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
-
     /* Tombol: input dengan pull-up internal */
     Pin_Config(PIN_BTN_FALSE, 0, 1);
     Pin_Config(PIN_BTN_TRUE,  0, 1);
 
-    /* LED dan buzzer: output, dimulai dari LOW */
+    /* LED: output, dimulai dari LOW. Buzzer diatur di Buzzer_PWM_Init() */
     Pin_Set(PIN_LED_TRUE,  0);
     Pin_Set(PIN_LED_FALSE, 0);
-    Pin_Set(PIN_BUZZER,    0);
     Pin_Config(PIN_LED_TRUE,  1, 0);
     Pin_Config(PIN_LED_FALSE, 1, 0);
-    Pin_Config(PIN_BUZZER,    1, 0);
 }
 
 /* ---------- TIM3: time base 1 ms ---------- */
 static void TIM3_Init_1ms(void)
 {
-    RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
-
     TIM3->CR1   = 0;
     TIM3->PSC   = 15;              /* 16 MHz / (15 + 1) = 1 MHz */
     TIM3->ARR   = 999;             /* 1000 tick = 1 ms */
@@ -157,13 +163,11 @@ void TIM3_IRQHandler(void)
 
 static volatile uint8_t  evt_true  = 0;   /* 1 = ada penekanan A2 yang belum diproses */
 static volatile uint8_t  evt_false = 0;   /* 1 = ada penekanan A1 yang belum diproses */
-static volatile uint32_t last_true  = 0;  /* waktu penekanan diterima terakhir */
-static volatile uint32_t last_false = 0;
+static volatile uint32_t last_true  = (uint32_t)-DEBOUNCE_MS;
+static volatile uint32_t last_false = (uint32_t)-DEBOUNCE_MS;
 
 static void EXTI_Buttons_Init(void)
 {
-    RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;   /* clock SYSCFG untuk memilih port EXTI */
-
     EXTI->PR  = (1UL << PIN_BTN_FALSE) | (1UL << PIN_BTN_TRUE);  /* bersihkan flag lama */
     EXTI->IMR |= (1UL << PIN_BTN_FALSE) | (1UL << PIN_BTN_TRUE); /* aktifkan line */
     EXTI->FTSR |= (1UL << PIN_BTN_FALSE) | (1UL << PIN_BTN_TRUE); /* tepi turun = tekan */
@@ -219,6 +223,47 @@ void EXTI2_IRQHandler(void)
     }
 }
 
+/* ---------- Buzzer PWM: PA11 = TIM1_CH4 (AF1) ---------- */
+static uint32_t buzzer_freq = 523;
+
+static void Buzzer_PWM_Init(void)
+{
+    /* PA11 ke alternate function, AF1 = TIM1_CH4 */
+    GPIOA->MODER  = (GPIOA->MODER & ~(3UL << (PIN_BUZZER * 2)))
+                    | (2UL << (PIN_BUZZER * 2));
+    GPIOA->AFR[1] = (GPIOA->AFR[1] & ~(0xFUL << ((PIN_BUZZER - 8) * 4)))
+                    | (1UL << ((PIN_BUZZER - 8) * 4));
+
+    TIM1->CR1   = 0;
+    TIM1->PSC   = 15;                                              /* 16 MHz / 16 = 1 MHz */
+    TIM1->CCMR2 = (6UL << TIM_CCMR2_OC4M_Pos) | TIM_CCMR2_OC4PE;   /* PWM mode 1 */
+    TIM1->CCER  = TIM_CCER_CC4E;                                   /* output CH4 aktif */
+    TIM1->BDTR  = TIM_BDTR_MOE;                                    /* wajib untuk TIM1 */
+    TIM1->ARR   = 1911;                                            /* 523 Hz awal */
+    TIM1->CCR4  = 0;
+    TIM1->CR1  |= TIM_CR1_ARPE;
+    TIM1->EGR   = TIM_EGR_UG;
+    TIM1->CR1  |= TIM_CR1_CEN;
+}
+
+static void Buzzer_Tone(uint32_t freq_hz)
+{
+    uint32_t arr = (1000000UL / freq_hz) - 1UL;
+    TIM1->ARR  = arr;
+    TIM1->CCR4 = arr / 2;          /* duty 50% */
+}
+
+static void Buzzer_Silence(void)
+{
+    TIM1->CCR4 = 0;                /* output tetap LOW */
+}
+
+static void Buzzer_Out(uint8_t on)
+{
+    if (on) Buzzer_Tone(buzzer_freq);
+    else    Buzzer_Silence();
+}
+
 /* ---------- Buzzer (tanpa delay) ---------- */
 static void Buzzer_Update(const BuzzerPattern *p)
 {
@@ -226,7 +271,7 @@ static void Buzzer_Update(const BuzzerPattern *p)
 
     if (p == NULL)
     {
-        Pin_Set(PIN_BUZZER, 0);
+        Buzzer_Out(0);
         buzzer_state = 0;
         buzzer_timer = now;
         return;
@@ -234,7 +279,7 @@ static void Buzzer_Update(const BuzzerPattern *p)
 
     if (p->off_ms == 0)
     {
-        Pin_Set(PIN_BUZZER, 1);
+        Buzzer_Out(1);
         return;
     }
 
@@ -243,7 +288,7 @@ static void Buzzer_Update(const BuzzerPattern *p)
     {
         buzzer_timer = now;
         buzzer_state = !buzzer_state;
-        Pin_Set(PIN_BUZZER, buzzer_state);
+        Buzzer_Out(buzzer_state);
     }
 }
 
@@ -476,9 +521,17 @@ static void Game_Update(void)
     }
 
     /* Buzzer mengikuti state */
-    if (game_state == STATE_WIN)       Buzzer_Update(&PATTERN_WIN);
-    else if (game_state == STATE_LOSE) Buzzer_Update(&PATTERN_LOSE);
-    else                               Buzzer_Update(NULL);
+    if (game_state == STATE_WIN){
+    	buzzer_freq = 2637; /* Note E7 : Benar */
+    	Buzzer_Update(&PATTERN_WIN);
+    }
+    else if (game_state == STATE_LOSE){
+    	buzzer_freq = 2093; /* Note C7 : Salah */
+    	Buzzer_Update(&PATTERN_LOSE);
+    }
+    else{
+    	Buzzer_Update(NULL);
+    }
 
     /* OLED digambar ulang hanya jika ada perubahan */
     uint32_t sec = (game_state == STATE_PLAYING) ? Countdown_Seconds() : 0;
@@ -497,7 +550,9 @@ static void Game_Update(void)
 /* ---------- Program utama ---------- */
 int main(void)
 {
+	RCC_Init();
     GPIO_Init();
+    Buzzer_PWM_Init();
     EXTI_Buttons_Init();
     TIM3_Init_1ms();    /* harus sebelum sh1106_Init, karena Delay_ms memakai TIM3 */
     sh1106_Init();
